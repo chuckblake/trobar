@@ -9,7 +9,7 @@ Every sound is made in code: there are no samples in it.
 
 ![TROBAR's screens: an instrument, the four patterns, the CODEX, a settings page, the kit, a punch-in](docs/screens.png)
 
-Try it in the browser, and install it on the FM-1 from Chrome or Edge: <https://chuckblake.github.io/trobar/>
+Try it in the browser, and install it on the FM-1 from Chrome or Edge: <https://chuckblake.com/trobar/>
 
 > **Status: 0.1, a beta.** It is built and tested in the emulator (`tests/`: the songs, every instrument's tuning,
 > recording, saving, the arpeggiator, the drone, the effects, MIDI). **It has not run on an FM-1 yet**: how it
