@@ -1,0 +1,10 @@
+{
+  "displayname": "TROBAR",
+  "author": "Chuck Blake",
+  "what": "A medieval beat machine: lute, harp, hurdy-gurdy, bagpipe, recorder, organ, monks, bells and a kit of twenty drums and noises (anvil, sword, dragon) on four tracks, with a sequencer you play into, a drone, modes, an arpeggiator, punch-in effects and three songs. No samples: all made in code.",
+  "kinds": ["groove"],
+  "sounds": "none",
+  "image": "assets/cover.png",
+  "color": "#E0B84C",
+  "play": "https://chuckblake.github.io/trobar/"
+}
