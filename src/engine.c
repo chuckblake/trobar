@@ -10,11 +10,16 @@
  *   PIPES          a reed as a pulse wave through a resonant filter, with a piper's grace note
  *   FLUTE, ORGAN   sines: a recorder with breath, a portative's pipes with chiff
  *   MONKS          two saws through two vowel formants, OO to EE
- *   BELLS          two-operator FM with a falling index
+ *   BELLS, DULCIMER  modal synthesis: six resonances, each a small rotating pair of numbers that is struck and
+ *                  dies away at its own rate (a bell's partials; a dulcimer's paired strings, beating)
+ *   CHIMES         two-operator FM with a falling index
+ *   CANTOR         one singer: a glottal pulse (the vocal folds open, then shut) through three vowel formants
  *   PSALTERY       a recorded one: six plucked notes of a psaltery (samples.h), played faster or slower
  *   KIT            twenty drums and noises of the age, one table (KIT[]); the clap, the hooves and the dragon
  *                  are recordings too (hands, a woodblock, a didgeridoo an octave down); the tambour, the
- *                  jingles and the coins are many small things colliding (after Perry Cook's PhISEM) */
+ *                  jingles and the coins are many small things colliding (after Perry Cook's PhISEM); the
+ *                  tabor, the frame drum, the naker, the two bells and the anvil are modal too (a drum head's
+ *                  modes, a bell's, a steel block's); the huzzah is three of the cantor's voices shouting */
 #include "trobar.h"
 #include "samples.h"
 
@@ -34,7 +39,7 @@ typedef struct {
   uint32_t ph, ph2, ph3, inc, inc_t;
   int32_t per; /* the period in frames, Q16 */
   int32_t k;   /* the saw's scale */
-  int32_t s[6];
+  int32_t s[12];
   int32_t nf, nf_t;
 } voice_t;
 
@@ -183,6 +188,28 @@ static inline int32_t smp_at(const smp_t *S, uint32_t ph) { /* the frame at ph (
   return s0 + (((s1 - s0) * (int32_t)((ph & 0xFFFFu) >> 2)) >> 14);
 }
 
+/* ---- modal synthesis: a mode is two numbers turning around each other (the "magic circle"), e = 2 sin(pi f / fs)
+ * a step; struck by a push to one of them, it rings at f and is shrunk a little every frame */
+typedef struct {
+  uint16_t ratio;   /* its frequency over the note's, Q10 */
+  uint8_t amp, dec; /* how hard the strike drives it; how long it rings (slew code) */
+} mode_t;
+#define MODES 6
+static const mode_t M_BELL[MODES] = {{512, 110, 33}, {1024, 255, 32}, {1219, 150, 31}, {1536, 80, 30}, {2048, 150, 30}, {2806, 70, 29}};   /* hum, prime, tierce (a minor third), quint, nominal, and one above */
+static const mode_t M_DULC[MODES] = {{1024, 255, 31}, {1028, 230, 31}, {2051, 150, 30}, {2059, 120, 30}, {3082, 90, 29}, {4116, 60, 28}}; /* two strings a course, not quite in tune */
+static const mode_t M_DRUM[MODES] = {{1024, 255, 27}, {1628, 150, 25}, {2191, 90, 24}, {2355, 70, 24}, {2714, 50, 23}, {2990, 40, 23}};   /* a round skin: 1, 1.59, 2.14, 2.30, 2.65, 2.92 */
+static const mode_t M_ANVIL[MODES] = {{1024, 200, 28}, {1505, 255, 27}, {2140, 200, 27}, {2621, 160, 26}, {3471, 140, 26}, {4198, 120, 25}};
+typedef struct {
+  const mode_t *m;
+  uint16_t hz;
+  int8_t dec;    /* added to every mode's decay code */
+  uint8_t thump; /* a stick's noise at the start, 0..255 */
+  uint8_t lvl;   /* loudness, 64 = as struck */
+} kmod_t;
+static const kmod_t KMOD[6] = {{M_DRUM, 82, 0, 200, 110}, {M_DRUM, 150, -2, 150, 115}, {M_DRUM, 250, -4, 130, 125}, {M_BELL, 1320, -5, 0, 90}, {M_BELL, 262, 1, 0, 100}, {M_ANVIL, 1700, 0, 60, 80}};
+static inline const kmod_t *kmod(int kit) { return kit <= 2 ? &KMOD[kit] : kit >= 8 && kit <= 10 ? &KMOD[kit - 5]
+                                                                                              : 0; }
+
 /* ---- voices */
 static void voice_clear(voice_t *v) {
   uint8_t *p = (uint8_t *)v;
@@ -209,6 +236,15 @@ static voice_t *alloc(int track, int note, int inst) {
     }
   }
   return best;
+}
+
+static void modal_strike(voice_t *v, const mode_t *M, int tone) { /* the higher modes more, the harder it is struck */
+  for (int j = 0; j < MODES; j++) {
+    v->s[2 * j] = (M[j].amp * (j < 2 ? 256 : 70 + tone * 2)) << 8;
+    v->s[2 * j + 1] = 0;
+  }
+  v->e2 = FULL;
+  v->nf = 0;
 }
 
 static void ks_start(voice_t *v, int harp, int tone, int vel) {
@@ -272,6 +308,9 @@ void eng_note_on(int tr, int note, int vel) {
     v->gapc = v->flam ? KIT[idx].gap * 44u : 0;
     v->env = KIT[idx].att ? 0 : FULL;
     kit_trig(v, &KIT[idx]);
+    if (kmod(idx)) {
+      modal_strike(v, kmod(idx)->m, 100);
+    }
     if (idx == 4 || idx == 5 || idx == 19) { /* the shaken ones (SHK[]): nothing has collided yet */
       v->e2 = 0;
     }
@@ -284,7 +323,7 @@ void eng_note_on(int tr, int note, int vel) {
     note -= 12;
   }
   v = alloc(tr, note, inst);
-  same = v->state && v->track == tr && v->note == note && v->inst == inst && ((inst >= I_GURDY && inst <= I_MONKS) || inst == I_VIELLE || inst == I_SHAWM);
+  same = v->state && v->track == tr && v->note == note && v->inst == inst && ((inst >= I_GURDY && inst <= I_MONKS) || inst == I_VIELLE || inst == I_SHAWM || inst == I_CANTOR);
   if (!same) {
     voice_clear(v);
   }
@@ -309,8 +348,10 @@ void eng_note_on(int tr, int note, int vel) {
     v->quiet = 0;
   } else if (inst == I_LUTE || inst == I_HARP) {
     ks_start(v, inst == I_HARP, T->tone, vel);
-  } else if (inst == I_BELLS) {
+  } else if (inst == I_CHIMES) {
     v->env = FULL;
+  } else if (inst == I_BELLS || inst == I_DULCI) {
+    modal_strike(v, inst == I_BELLS ? M_BELL : M_DULC, T->tone);
   } else if (inst == I_PSALT) { /* the nearest of the six recorded notes (A#4 and every major third above), bent to this one */
     int z = note < 68 ? 0 : (note - 68) / 4, d;
     uint32_t step = 32768u;
@@ -704,6 +745,139 @@ static void r_shake(voice_t *v, const shk_t *S, int32_t *bus, uint32_t n) {
   }
 }
 
+static inline int32_t mul20(int32_t a, int32_t b) { return (int32_t)(((int64_t)a * b) >> 20); }
+
+/* a mode's step, 2 sin(pi f / fs) in Q20, from f as a phase step. Exact to a cent (fsin's parabola is 1 % flat
+ * for small angles, which a mode would turn into a fifth of a semitone) */
+static int32_t mode_step(uint32_t fi) {
+  int32_t a = (int32_t)(((uint64_t)fi * 843314857u) >> 32); /* pi f / fs, Q28 */
+  int32_t a2 = (int32_t)(((int64_t)a * a) >> 28);
+  int32_t t3 = (int32_t)(((int64_t)a2 * a) >> 28) / 6;
+  int32_t t5 = (int32_t)(((int64_t)t3 * a2) >> 28) / 20;
+  int32_t t7 = (int32_t)(((int64_t)t5 * a2) >> 28) / 42;
+  return (a - t3 + t5 - t7) >> 7;
+}
+
+static void r_modal(voice_t *v, int32_t *bus, uint32_t n, const mode_t *M, uint32_t inc, int dec, int thump, int lvl) {
+  int32_t e[MODES], g = v->gain, e2 = v->e2, lp = v->nf, mx = 0;
+  int k[MODES], half[MODES];
+  for (int j = 0; j < MODES; j++) {
+    uint32_t fi = ((inc >> 12) * M[j].ratio) << 2;
+    int d = M[j].dec + dec;
+    d = d < 12 ? 12 : d > 36 ? 36
+                             : d;
+    e[j] = (inc >> 12) * M[j].ratio > 0x18000000u ? 0 : mode_step(fi); /* (none above 16 kHz) */
+    k[j] = d >> 1, half[j] = d & 1;
+  }
+  for (uint32_t i = 0; i < n; i++) {
+    int32_t out = 0;
+    for (int j = 0; j < MODES; j++) {
+      int32_t x1 = v->s[2 * j], x2 = v->s[2 * j + 1];
+      if (!e[j]) {
+        continue;
+      }
+      x1 -= mul20(e[j], x2);
+      x2 += mul20(e[j], x1);
+      x1 -= half[j] ? (x1 >> k[j]) - (x1 >> (k[j] + 2)) : x1 >> k[j];
+      x2 -= half[j] ? (x2 >> k[j]) - (x2 >> (k[j] + 2)) : x2 >> k[j];
+      v->s[2 * j] = x1, v->s[2 * j + 1] = x2;
+      out += x2;
+    }
+    out = ((out >> 12) * lvl) >> 6;
+    if (thump) { /* the stick on the skin */
+      e2 = slew(e2, 0, 17);
+      lp += (noise() - lp) >> 3;
+      out += (lp * (((e2 >> 15) * thump) >> 8)) >> 15;
+    }
+    out = out > 60000 ? 60000 : out < -60000 ? -60000
+                                             : out;
+    bus[i] += (out * (g >> 1)) >> 14;
+  }
+  for (int j = 0; j < MODES; j++) {
+    int32_t a = v->s[2 * j] < 0 ? -v->s[2 * j] : v->s[2 * j], b = v->s[2 * j + 1] < 0 ? -v->s[2 * j + 1] : v->s[2 * j + 1];
+    mx = e[j] && a + b > mx ? a + b : mx;
+  }
+  v->e2 = e2, v->nf = lp;
+  if (mx < (1 << 17)) {
+    v->state = 0;
+  }
+}
+
+/* one cycle of the voice's source at ph: the folds open for six tenths of it (a raised cosine of air), then shut.
+ * What is heard is how fast the flow changes, so the difference from the last frame, scaled by the period (k) */
+static inline int32_t glottis(uint32_t ph, int32_t *prev, int32_t k, int32_t *open) {
+  uint32_t p = ph >> 16;
+  int32_t gl = p < 39322u ? (32767 - fsin(p * 109227u + 0x40000000u)) >> 1 : 0, d = gl - *prev;
+  *prev = gl;
+  *open = gl;
+  return (d * (k >> 4)) >> 6;
+}
+
+static const int16_t VOWEL[5][3] = {{300, 870, 2240}, {570, 840, 2410}, {730, 1090, 2440}, {530, 1840, 2480}, {270, 2290, 3010}}; /* OO OH AH EH EE */
+
+static void r_cantor(voice_t *v, int32_t *bus, uint32_t n) {
+  const track_t *T = &song.trk[v->track];
+  int vi = T->tone >> 5, vf = T->tone & 31;
+  int32_t f[3], env = v->env, tgt = v->state == 1 ? FULL : 0, g = v->gain, jit = v->s[7], prev = v->s[6];
+  uint32_t inc = v->inc, ph = v->ph, ph3 = v->ph3, t = v->t;
+  for (int j = 0; j < 3; j++) {
+    f[j] = fcoef(VOWEL[vi][j] + (((VOWEL[vi + 1][j] - VOWEL[vi][j]) * vf) >> 5));
+  }
+  for (uint32_t i = 0; i < n; i++) {
+    int32_t x, y, open;
+    env = slew(env, tgt, tgt ? 22 : 24 + (T->length >> 5));
+    ph3 += 540000u;
+    jit += (noise() - jit) >> 10; /* no throat holds a pitch still */
+    ph += inc + (uint32_t)(vibrato(inc, ph3, t) * 2) + (uint32_t)(((int32_t)(inc >> 15) * (jit >> 4)) >> 4);
+    x = glottis(ph, &prev, v->k, &open) >> 2;
+    x += (noise() * (open >> 6)) >> 15; /* breath, while the folds are open */
+    SVF(v->s[0], v->s[1], x, f[0], 3500);
+    SVF(v->s[2], v->s[3], x, f[1], 3800);
+    SVF(v->s[4], v->s[5], x, f[2], 4500);
+    y = (v->s[1] + ((v->s[3] * 3) >> 2) + (v->s[5] >> 1)) * 3;
+    t++;
+    OUT(y);
+  }
+  v->env = env, v->ph = ph, v->ph3 = ph3, v->t = t, v->s[6] = prev, v->s[7] = jit;
+  if (!tgt && env < (1 << 16)) {
+    v->state = 0;
+  }
+}
+
+/* HUZZAH: three of them shout "hey": the pitch jumps and sags, the vowel closes from EH towards EE */
+static void r_huzzah(voice_t *v, int32_t *bus, uint32_t n) {
+  static const uint32_t BASE[3] = {150u * 97391u, 181u * 97391u, 209u * 97391u};
+  int32_t g = v->gain, env = v->env;
+  uint32_t t = v->t;
+  for (uint32_t i = 0; i < n; i++) {
+    int32_t up = t < 3500u ? (int32_t)t : 3500, down = t > 3500u ? (int32_t)(t - 3500u) : 0;
+    int32_t bend = 256 + (up * 70) / 3500 - (down > 22000 ? 90 : (down * 90) / 22000); /* Q8: up a third, down a fourth */
+    int32_t glide = t > 12000u ? 256 : (int32_t)((t * 256u) / 12000u), x = 0, open = 0, o, y;
+    int32_t f1 = fcoef(620 - ((230 * glide) >> 8)), f2 = fcoef(1650 + ((500 * glide) >> 8));
+    env = slew(env, t < 9000u ? FULL : 0, t < 9000u ? 16 : 25);
+    for (int j = 0; j < 3; j++) {
+      uint32_t *ph = j == 0 ? &v->ph : j == 1 ? &v->ph2
+                                              : &v->ph3;
+      *ph += (BASE[j] >> 8) * (uint32_t)bend;
+      x += glottis(*ph, &v->s[6 + j], 16000 - 2400 * j, &o) >> 3;
+      open += o;
+    }
+    x += (noise() * ((open >> 7) + (t < 1800u ? 2500 : 0))) >> 15; /* the H, and the breath */
+    SVF(v->s[0], v->s[1], x, f1, 5000);
+    SVF(v->s[2], v->s[3], x, f2, 5000);
+    y = (v->s[1] + v->s[3]) * 2;
+    y = y > 60000 ? 60000 : y < -60000 ? -60000
+                                       : y;
+    y = (y * (env >> 15)) >> 15;
+    bus[i] += (y * (g >> 1)) >> 14;
+    t++;
+  }
+  v->env = env, v->t = t;
+  if (t > 9000u && env < (1 << 16)) {
+    v->state = 0;
+  }
+}
+
 static void r_psalt(voice_t *v, int32_t *bus, uint32_t n) {
   const track_t *T = &song.trk[v->track];
   const smp_t *S = &PSALT[v->kit];
@@ -765,6 +939,15 @@ static void r_kit(voice_t *v, int32_t *bus, uint32_t n) {
   }
   if (shk(v->kit)) {
     r_shake(v, shk(v->kit), bus, n);
+    return;
+  }
+  if (kmod(v->kit)) {
+    const kmod_t *X = kmod(v->kit);
+    r_modal(v, bus, n, X->m, hz_inc(X->hz), X->dec, X->thump, X->lvl);
+    return;
+  }
+  if (v->kit == 17) {
+    r_huzzah(v, bus, n);
     return;
   }
   for (uint32_t i = 0; i < n; i++) {
@@ -1017,8 +1200,15 @@ void eng_render(int32_t *out, uint32_t frames) {
         case I_MONKS:
           r_monks(v, bus, n);
           break;
-        case I_BELLS:
+        case I_CHIMES:
           r_bells(v, bus, n);
+          break;
+        case I_BELLS:
+        case I_DULCI:
+          r_modal(v, bus, n, v->inst == I_BELLS ? M_BELL : M_DULC, v->inc, (song.trk[v->track].length >> 4) - (v->inst == I_BELLS ? 4 : (v->state == 1 ? 3 : 6)), 0, 76);
+          break;
+        case I_CANTOR:
+          r_cantor(v, bus, n);
           break;
         case I_PSALT:
           r_psalt(v, bus, n);

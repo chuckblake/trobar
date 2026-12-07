@@ -53,13 +53,13 @@ for (const [turns, name, ms] of [[2, 'vespers', 16000], [3, 'market-day', 9000]]
 // 3. every instrument sounds, in tune (key 16 is A4 = 440 Hz), and stops
 {
   const e = await blank()
-  const names = ['LUTE', 'HARP', 'GURDY', 'PIPES', 'FLUTE', 'ORGAN', 'MONKS', 'BELLS', 'PSALTERY', 'VIELLE', 'SHAWM']
+  const names = ['LUTE', 'HARP', 'GURDY', 'PIPES', 'FLUTE', 'ORGAN', 'MONKS', 'BELLS', 'PSALTERY', 'VIELLE', 'SHAWM', 'DULCIMER', 'CHIMES', 'CANTOR']
   for (let i = 0; i < names.length; i++) {
     if (i) e.turn('PRESETS', 1)
     e.run(3000); e.cut(); e.note(16, 700, 0); const s = e.cut().l
-    const strongOctave = ['PSALTERY', 'GURDY', 'VIELLE'].includes(names[i])   // (their octave is the loudest partial: look near A4 only)
+    const strongOctave = ['PSALTERY', 'GURDY', 'VIELLE', 'DULCIMER', 'CANTOR'].includes(names[i])   // (their octave is the loudest partial: look near A4 only)
     const f = pitch(s, strongOctave ? 400 : 200, strongOctave ? 480 : 1000), cents = 1200 * Math.log2(f / 440)
-    const tuned = names[i] === 'BELLS' || names[i] === 'ORGAN' || Math.abs(cents) < 8   // (a bell is not harmonic; the organ has a pipe an octave below)
+    const tuned = names[i] === 'BELLS' || names[i] === 'CHIMES' || names[i] === 'ORGAN' || Math.abs(cents) < 8   // (a bell is not harmonic; the organ has a pipe an octave below)
     ok(rms(s) > 0.004 && tuned, `${names[i]} sounds${names[i] === 'BELLS' ? '' : ' at A4'}`, `rms ${rms(s).toFixed(3)}, ${cents.toFixed(1)} cents`)
   }
   e.turn('PRESETS', 1); e.run(3000); e.cut()

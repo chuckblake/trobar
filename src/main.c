@@ -340,9 +340,9 @@ static struct {
   uint8_t on, key, note;
 } strum[12]; /* a strummed chord's later notes, waiting their turn */
 
-static const char *const INST_NAME[I_COUNT] = {"LUTE", "HARP", "GURDY", "PIPES", "FLUTE", "ORGAN", "MONKS", "BELLS", "PSALTERY", "VIELLE", "SHAWM", "KIT"};
-static const char *const INST_SHORT[I_COUNT] = {"LUTE", "HARP", "GURDY", "PIPES", "FLUTE", "ORGAN", "MONKS", "BELLS", "PSALT", "VIELL", "SHAWM", "KIT"};
-static const char *const INST_LATIN[I_COUNT] = {"testudo", "cithara", "symphonia", "utricularius", "fistula", "organum", "cantus", "campanae", "psalterium", "viella", "calamus", "tumultus"};
+static const char *const INST_NAME[I_COUNT] = {"LUTE", "HARP", "GURDY", "PIPES", "FLUTE", "ORGAN", "MONKS", "BELLS", "PSALTERY", "VIELLE", "SHAWM", "DULCIMER", "CHIMES", "CANTOR", "KIT"};
+static const char *const INST_SHORT[I_COUNT] = {"LUTE", "HARP", "GURDY", "PIPES", "FLUTE", "ORGAN", "MONKS", "BELLS", "PSALT", "VIELL", "SHAWM", "DULCI", "CHIME", "CANTR", "KIT"};
+static const char *const INST_LATIN[I_COUNT] = {"testudo", "cithara", "symphonia", "utricularius", "fistula", "organum", "cantus", "campanae", "psalterium", "viella", "calamus", "dulce melos", "cymbala", "vox", "tumultus"};
 static const char *const CHORD_NAME[4] = {"SINGLE", "ORGANUM", "TRIAD", "FULL"};
 static const char *const ROMAN[TRACKS] = {"I", "II", "III", "IV"};
 static const char *const MODE_NAME[7] = {"FREE", "IONIAN", "DORIAN", "PHRYGI", "LYDIAN", "MIXOLY", "AEOLIA"};
@@ -377,6 +377,12 @@ static const char *const SPRITE[I_COUNT][16] = {
    "..knnnkknknnk...", "...knkknnnnk....", "...kkknnnnnnk...", "..k..knnnnnnk...", ".k....knnnnk....", "k......kkkk.....", "................", "................"},
   {"............kk..", "...........kyk..", "..........kyk...", ".........kyk....", "........kyk.....", ".......kkk......", "......kyk.......", ".....kyk........",
    "....kyk.........", "...kkyk.........", "..kyyyk.........", ".kyyyyk.........", "kyyyyyk.........", "kkkkkkk.........", "................", "................"},
+  {"................", "..k..........k..", "...k........k...", "....k......k....", "...kkkkkkkkkk...", "..knwnwnwnwnwk..", "..knwnwnwnwnwk..", ".knwnwnwnwnwnwk.",
+   ".knwnwnwnwnwnwk.", "knwnwnwnwnwnwnwk", "knwnwnwnwnwnwnwk", "kkkkkkkkkkkkkkkk", "................", "................", "................", "................"},
+  {"kkkkkkkkkkkkkkkk", ".k...k...k...k..", ".k...k...k...k..", "kgk.kgk.kgk.kgk.", "kgk.kgk.kgk.kgk.", "kgk.kgk.kgk.kkk.", "kgk.kgk.kkk..g..", "kgk.kkk..g......",
+   "kkk..g..........", ".g..............", "................", "..........kk....", "...........kk...", "............kkk.", "..............kk", "................"},
+  {"................", ".....kkkkkk.....", "....kyyyyyyk....", "...kyykyykyyk...", "...kyyyyyyyyk...", "...kyykkkkyyk...", "...kyykrrkyyk...", "....kykkkkyk....",
+   ".....kkkkkk.....", "...kkbbbbbbkk...", "..kbbbbbbbbbbk..", ".kbbkwwwwwwkbbk.", ".kbbkwkkkkwkbbk.", ".kbbkwwwwwwkbbk.", ".kbbkkkkkkkkbbk.", "................"},
   {".............kk.", "............kwk.", "...........kwk..", "..........kwk...", ".........kwk....", "..k.....kwk.....", "...kk..kwk......", "....kkkwk.......",
    ".....kgkk.......", "....kgk.kk......", "...kgk....k.....", "..kkkkkkkkkk....", "..krwrwrwrwk....", "..kwrwrwrwrk....", "..krwrwrwrwk....", "..kkkkkkkkkk...."},
 };
