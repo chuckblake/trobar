@@ -1,9 +1,10 @@
 {
   "displayname": "TROBAR",
   "author": "Chuck Blake",
-  "what": "A medieval beat machine: lute, harp, hurdy-gurdy, bagpipe, recorder, organ, monks, bells, a real psaltery and a kit of twenty drums and noises (anvil, sword, dragon) on four tracks, with a sequencer you play into, a drone, modes, an arpeggiator, punch-in effects and three songs.",
+  "what": "A medieval beat machine: lute, harp, hurdy-gurdy, vielle, shawm, bagpipe, recorder, organ, monks, bells, a real psaltery and a kit of twenty drums and noises (anvil, sword, dragon) on four tracks, with a sequencer, a drone, modes, one-key chords, an arpeggiator, punch-in effects and three songs.",
   "kinds": [
-    "groove"
+    "groove",
+    "chords"
   ],
   "sounds": "CC0: Versilian Community Sample Library (VCSL) by Versilian Studios, psaltery, claps, woodblock and didgeridoo; all other sounds are made in code",
   "image": "assets/cover.png",

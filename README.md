@@ -1,7 +1,7 @@
 # TROBAR
 
 **A medieval beat machine for the M-VAVE FM-1.** Lute, harp, hurdy-gurdy, bagpipe, recorder, portative organ, a
-choir of monks, bells, a psaltery, and a kit of twenty drums and noises of the age (tabor, anvil, sword, arrow,
+choir of monks, bells, a psaltery, a vielle, a shawm, and a kit of twenty drums and noises of the age (tabor, anvil, sword, arrow,
 hooves, a dragon), on four tracks with a sequencer you play into, a drone, punch-in effects and a screen like a
 manuscript. Most of it is made in code; the psaltery, the clap, the hooves and the dragon are recordings from the
 CC0 [Versilian Community Sample Library](https://github.com/sgossner/VCSL) ([samples/](samples/README.md)).
@@ -37,7 +37,7 @@ Switch on, press **PLAY**: the first of three songs. Play along on the keys.
 | **FX** held | the first seven white keys are punch-in effects, for as long as you hold them (below) |
 | **EDIT + REC** | erases the track's pattern. **EDIT + PLAY**: all four. |
 | **SEQ** | all four patterns at once |
-| **GLO** | three pages of settings: TEMPUS, MODUS, MACHINA (below) |
+| **GLO** | four pages of settings: TEMPUS, MODUS, MACHINA, CHORDA (below) |
 | **HOME** | back home. Pressed there: the CODEX, with your saved song, the three songs, and a blank one. PLAY opens what is selected. |
 | **SAVE** | writes the song (patterns, instruments, settings) to the FM-1's flash. It stops the sequencer first. |
 
@@ -47,18 +47,21 @@ Switch on, press **PLAY**: the first of three songs. Play along on the keys.
 | --- | --- | --- | --- |
 | **LUTE** | a plucked string, damped when you let go | dark to bright | how long it rings |
 | **HARP** | plucked in the middle, rings on | dark to bright | how long it rings |
-| **GURDY** | two strings on a wheel | the body's resonance | the release |
+| **GURDY** | a string bowed by a wheel (a waveguide model), with the buzzing bridge's bark as each note starts | the wheel's pressure, and the body | the release |
 | **PIPES** | a reed, with a piper's grace note from above | the reed's edge | |
 | **FLUTE** | a recorder with breath, and vibrato on long notes | breath and overtones | the release |
 | **ORGAN** | a portative: five pipes a key, with chiff | the upper pipes | the release |
 | **MONKS** | a choir | the vowel, OO to EE | the release |
 | **BELLS** | struck metal, not quite in tune with itself | how hard it is struck | how long it rings |
+| **VIELLE** | the medieval fiddle: the same bowed string under an arm, with vibrato on long notes | the bow's pressure, and the body | the release |
+| **SHAWM** | a loud double reed on a conical bore (a waveguide model): the oboe's grandfather | how hard it is blown | the release |
 | **PSALTERY** | a real one, plucked: six recorded notes, bent to the others. It sits high: A#4 is its lowest string | dark to open | how long it rings, held and let go |
 | **KIT** | twenty sounds on the first twenty keys (the rest repeat) | | |
 
 The kit, from the lowest key: TABOR, FRAME drum, NAKER, RATTLE, TAMBOUR, JINGLES, CLAP, CLOG, HANDBELL, CHURCH bell,
 ANVIL, SWORD, ARROW, HOOVES, DRAGON, THUNDER, WIND, HUZZAH, HORN, COINS. CLAP is a recording of hands, HOOVES of
-a woodblock, DRAGON of a didgeridoo's bark an octave down; the other seventeen are made in code.
+a woodblock, DRAGON of a didgeridoo's bark an octave down. TAMBOUR, JINGLES and COINS are modelled as many small
+things colliding (Perry Cook's PhISEM), so no two hits are the same. The rest are made in code.
 
 ### The punch-ins (FX held, white keys from the left)
 
@@ -78,7 +81,16 @@ a woodblock, DRAGON of a didgeridoo's bark an octave down; the other seventeen a
 | --- | --- |
 | **TEMPUS** | TEMPO (a beat is four steps), SWING, STEPS (the pattern's length, 4 to 128), PULSE (3 or 4 steps: the click and the bar lines; 3 for jigs and estampies) |
 | **MODUS** | ROOT, MODE, DRONE (its level), VALLEY (the echo, two steps long) |
+| **CHORDA** | for the selected track: CHORD (what a key plays: SINGLE, an ORGANUM of fifth and octave, a TRIAD from the mode, or a FULL chord with the octave on top), VOICE (CLOSE, or OPEN with the middle note an octave up), STRUM (the time between the notes, low to high) |
 | **MACHINA** | SYNC (its OWN clock, sent over USB MIDI, or a MIDI clock coming in), CLICK (off, while recording, always), LAMPS (the keys' backlight) |
+
+### Chords
+
+On the CHORDA page a track's keys can play chords. A TRIAD is stacked from the mode, so in D Dorian the D key plays D
+minor and the G key G major, and nothing leaves the key. ORGANUM is the older sound: a fifth and an octave, no
+third. Chords record into the sequencer as they are played, and with ARP on the arpeggiator walks through them.
+The idea of chords from one key came from Quixotic7's [ChoralRoot](https://github.com/Quixotic7/ChoralRootFM1);
+TROBAR's are its own, much simpler ones.
 
 ### MIDI
 
@@ -122,7 +134,9 @@ beat machine with foley and punch-in effects is teenage engineering's EP-1320; T
 code and is not connected with them. And [The Firmware Hub](https://thefirmwarehub.com) (zvenson) is where all of
 this is found.
 
-The sound engine uses well-known methods: Karplus and Strong's plucked string, the differentiated-parabola saw
+The sound engine uses well-known methods: Karplus and Strong's plucked string, Julius O. Smith's digital waveguides
+for the bowed string and the reed (after the Bowed and Saxofony instruments of Perry Cook's and Gary Scavone's
+Synthesis ToolKit; no ToolKit code is in it), Cook's PhISEM for the shaken sounds, the differentiated-parabola saw
 (Välimäki), Chamberlin's state-variable filter, and a Schroeder reverb with the delay lengths of Jezar's Freeverb
 (public domain). The recordings are from the Versilian Community Sample Library by Versilian Studios, who gave
 it to the public domain (CC0).

@@ -7,7 +7,7 @@
 
 #define TRACKS 4
 #define STEPS_MAX 128
-#define POLY 3 /* notes a step, a track */
+#define POLY 4 /* notes a step, a track */
 
 enum { I_LUTE,
        I_HARP,
@@ -18,6 +18,8 @@ enum { I_LUTE,
        I_MONKS,
        I_BELLS,
        I_PSALT,
+       I_VIELLE,
+       I_SHAWM,
        I_KIT,
        I_COUNT };
 
@@ -38,7 +40,9 @@ typedef struct {
 typedef struct {
   uint8_t inst, tone, length, volume; /* 0..127 */
   int8_t octave;
-  uint8_t pad[3];
+  uint8_t chord;   /* a key plays: 0 itself, 1 ORGANUM (fifth and octave), 2 TRIAD (in the mode), 3 FULL (and the octave) */
+  uint8_t voicing; /* 0 close, 1 open: the middle note an octave up */
+  uint8_t strum;   /* 0..12: x 10 ms between a chord's notes, low to high */
 } track_t;
 
 typedef struct {
@@ -63,7 +67,7 @@ typedef struct {
 } song_t;
 
 #define SONG_MAGIC 0x7Bu
-#define SONG_VERSION 2u
+#define SONG_VERSION 3u
 
 extern song_t song;
 

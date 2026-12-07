@@ -4,13 +4,13 @@
 
   python3 tools/songs.py        (rewrites src/songs.h)
 
-A part is a line of "NOTE:STEPS": D4:2 is a D4 two steps long, -:3 a rest, D3+A3+D4:4 a chord (three notes at most),
+A part is a line of "NOTE:STEPS": D4:2 is a D4 two steps long, -:3 a rest, D3+A3+D4:4 a chord (four notes at most),
 a ! after a note accents it. On a KIT track the names are the kit's sounds (TAB, CLP, ...). The tunes are original,
 written for TROBAR in the manner of an estampie, a chant and a market dance."""
 
 from pathlib import Path
 
-INST = "LUTE HARP GURDY PIPES FLUTE ORGAN MONKS BELLS PSALTERY KIT".split()
+INST = "LUTE HARP GURDY PIPES FLUTE ORGAN MONKS BELLS PSALTERY VIELLE SHAWM KIT".split()
 KIT = "TAB FRM NAK RTL TMB JNG CLP CLG HBL CHB ANV SWD ARW HOV DRG THN WND HUZ HRN COI".split()
 NOTES = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
 MODES = "CHROMATIC IONIAN DORIAN PHRYGIAN LYDIAN MIXOLYDIAN AEOLIAN".split()
@@ -34,7 +34,7 @@ def part(text, length):
     steps = int(steps)
     if names != "-":
       names = names.split("+")
-      assert len(names) <= 3, tok
+      assert len(names) <= 4, tok
       for nm in names:
         acc = nm.endswith("!")
         out.append((step, pitch(nm.rstrip("!")), min(steps, 63) | (64 if acc else 0)))
@@ -114,7 +114,7 @@ def main():
   o.append("")
   o.append("static const demo_t DEMOS[] = {")
   for i, s in enumerate(SONGS):
-    trk = ", ".join(f"{{{INST.index(n)}, {tone}, {ln}, {vol}, {octv}, {{0}}}}" for n, tone, ln, vol, octv, _ in s["tracks"])
+    trk = ", ".join(f"{{{INST.index(n)}, {tone}, {ln}, {vol}, {octv}, 0, 0, 0}}" for n, tone, ln, vol, octv, _ in s["tracks"])
     o.append(
       f'  {{"{s["name"]}", {s["tempo"]}, {s["swing"]}, {s["length"]}, {s["beat"]}, {NOTES[s["root"]]}, '
       f'{MODES.index(s["mode"])}, {s["drone"]}, {s["drone_on"]}, {s["nave"]}, {s["valley"]}, {{{trk}}}, DEMO{i}_NOTES, {s["count"]}}},'

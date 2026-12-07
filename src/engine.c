@@ -3,13 +3,18 @@
  * punch-in effects, an echo and a stone-hall reverb. Everything here runs in audio(), in integers.
  *
  *   LUTE, HARP     plucked strings: a delay line with a loss filter (Karplus-Strong), read between samples
- *   GURDY, PIPES   a bowed wheel (two saws) and a reed (a pulse) through a resonant filter
+ *   GURDY, VIELLE  a bowed string as a waveguide: two delay lines either side of the bow, and the bow's friction
+ *                  (after J. O. Smith and the Synthesis ToolKit's Bowed). The gurdy's bow is a wheel, with the
+ *                  buzzing bridge's bark at the start of a note; the vielle's has an arm, and vibrato
+ *   SHAWM          a reed on a conical bore, a waveguide too (after the ToolKit's Saxofony)
+ *   PIPES          a reed as a pulse wave through a resonant filter, with a piper's grace note
  *   FLUTE, ORGAN   sines: a recorder with breath, a portative's pipes with chiff
  *   MONKS          two saws through two vowel formants, OO to EE
  *   BELLS          two-operator FM with a falling index
  *   PSALTERY       a recorded one: six plucked notes of a psaltery (samples.h), played faster or slower
  *   KIT            twenty drums and noises of the age, one table (KIT[]); the clap, the hooves and the dragon
- *                  are recordings too (hands, a woodblock, a didgeridoo an octave down) */
+ *                  are recordings too (hands, a woodblock, a didgeridoo an octave down); the tambour, the
+ *                  jingles and the coins are many small things colliding (after Perry Cook's PhISEM) */
 #include "trobar.h"
 #include "samples.h"
 
@@ -34,7 +39,9 @@ typedef struct {
 } voice_t;
 
 static voice_t vc[NV];
-static int16_t ks[NV][KSN];
+static int16_t ks[NV][KSN]; /* a voice's delay line; the waveguides split it: NECK frames and the rest */
+#define NECK 768u
+static int16_t BOWT[256]; /* the bow's grip against how fast it slips: (|x| + 0.75)^-4, at most 1 */
 static uint32_t age_ctr;
 static uint32_t rng = 0x2545F491u;
 
@@ -265,6 +272,9 @@ void eng_note_on(int tr, int note, int vel) {
     v->gapc = v->flam ? KIT[idx].gap * 44u : 0;
     v->env = KIT[idx].att ? 0 : FULL;
     kit_trig(v, &KIT[idx]);
+    if (idx == 4 || idx == 5 || idx == 19) { /* the shaken ones (SHK[]): nothing has collided yet */
+      v->e2 = 0;
+    }
     return;
   }
   while (note < 29) {
@@ -274,7 +284,7 @@ void eng_note_on(int tr, int note, int vel) {
     note -= 12;
   }
   v = alloc(tr, note, inst);
-  same = v->state && v->track == tr && v->note == note && v->inst == inst && inst >= I_GURDY && inst <= I_MONKS;
+  same = v->state && v->track == tr && v->note == note && v->inst == inst && ((inst >= I_GURDY && inst <= I_MONKS) || inst == I_VIELLE || inst == I_SHAWM);
   if (!same) {
     voice_clear(v);
   }
@@ -289,7 +299,15 @@ void eng_note_on(int tr, int note, int vel) {
   v->per = period_q16(v->inc);
   v->k = v->per >> 10;
   v->e1 = FULL;
-  if (inst == I_LUTE || inst == I_HARP) {
+  if (inst == I_GURDY || inst == I_VIELLE || inst == I_SHAWM) {
+    if (!same) { /* an empty string, an empty bore */
+      int16_t *b = ks[v - vc];
+      for (uint32_t i = 0; i < KSN; i++) {
+        b[i] = 0;
+      }
+    }
+    v->quiet = 0;
+  } else if (inst == I_LUTE || inst == I_HARP) {
     ks_start(v, inst == I_HARP, T->tone, vel);
   } else if (inst == I_BELLS) {
     v->env = FULL;
@@ -338,6 +356,8 @@ void eng_all_off(void) {
 }
 
 /* ---- the instruments: each adds n frames to the mono bus */
+#define BOW_COMP 53740u  /* frames (Q16) a bowed string's loop is longer than its two delay lines */
+#define REED_COMP 32768u /* the same for the shawm's bore */
 #define OUT(y) \
   do { \
     int32_t y_ = (y); \
@@ -519,6 +539,171 @@ static void r_bells(voice_t *v, int32_t *bus, uint32_t n) {
   }
 }
 
+/* a delay line of len frames at b, read frac (Q16) frames behind the newest */
+static inline int32_t wg_read(const int16_t *b, uint32_t w, uint32_t len, uint32_t d) {
+  uint32_t di = d >> 16, i0 = w + len - di, i1;
+  int32_t y0, y1;
+  i0 = i0 >= len ? i0 - len : i0;
+  i1 = i0 ? i0 - 1u : len - 1u;
+  y0 = b[i0], y1 = b[i1];
+  return y0 + (((y1 - y0) * (int32_t)((d & 0xFFFFu) >> 2)) >> 14);
+}
+
+static void r_bowed(voice_t *v, int32_t *bus, uint32_t n, int gurdy) {
+  const track_t *T = &song.trk[v->track];
+  int16_t *nk = ks[v - vc], *br = nk + NECK;
+  int32_t env = v->env, e1 = v->e1, tgt = v->state == 1 ? FULL : 0, g = v->gain;
+  int32_t slope = 1150 - T->tone * 6, maxv = gurdy ? 3600 : 3000, z = v->s[0], low = v->s[2], band = v->s[3], pk = 0;
+  int32_t f = fcoef(gurdy ? 700 + T->tone * 12 : 500 + T->tone * 10), dx1 = v->s[4], dcx = v->s[5];
+  uint32_t P = (uint32_t)v->per, bl = ((P >> 16) * 33u) >> 8, dn, w = v->w, bi = v->kit, ph3 = v->ph3, t = v->t;
+  int ra = gurdy ? 20 : 22, rr = 21 + (T->length >> 5);
+  bl = bl < 2u ? 2u : bl > 250u ? 250u
+                                : bl;
+  dn = P - (bl << 16) - BOW_COMP;
+  dn = dn < (2u << 16) ? (2u << 16) : dn > ((NECK - 2u) << 16) ? ((NECK - 2u) << 16)
+                                                                 : dn;
+  bi = bi >= bl ? 0 : bi;
+  for (uint32_t i = 0; i < n; i++) {
+    int32_t bo, no, sv, dv, a, nv, bv, y;
+    uint32_t d = dn;
+    env = slew(env, tgt, tgt ? ra : rr);
+    e1 = slew(e1, 0, 24);
+    ph3 += gurdy ? 487000u : 520000u;
+    bv = ((env >> 15) * maxv) >> 15;
+    if (gurdy) { /* the wheel: never quite round, and jerked at the start of the note */
+      bv = (bv * (30000 + (fsin(ph3) >> 4) + (e1 >> 16))) >> 15;
+    } else { /* the arm: vibrato, once the note has settled */
+      int32_t depth = t < 7000u ? 0 : (int32_t)((t - 7000u) >> 6), m = ((fsin(ph3) >> 4) * (depth > 256 ? 256 : depth)) >> 8;
+      d = (uint32_t)((int32_t)dn + (((int32_t)(dn >> 12) * m) >> 7));
+    }
+    bo = br[bi];
+    no = wg_read(nk, w, NECK, d);
+    z += ((bo - z) * 18000) >> 15; /* the string's losses at the bridge */
+    bo = -((z * 31100) >> 15);
+    sv = bo - no;
+    dv = bv - sv;
+    a = ((dv < 0 ? -dv : dv) * slope) >> 16;
+    nv = (dv * BOWT[a > 255 ? 255 : a]) >> 15;
+    nk[w] = (int16_t)sat16(bo + nv);
+    w = w + 1u >= NECK ? 0 : w + 1u;
+    br[bi] = (int16_t)sat16(nv - no);
+    bi = bi + 1u >= bl ? 0 : bi + 1u;
+    SVF(low, band, z, f, 13000); /* the body */
+    y = low + band;
+    if (gurdy) { /* the dog barks: the loose bridge rattles while the wheel jerks */
+      int32_t bz = y * 6;
+      bz = bz > 5000 ? 5000 : bz < -5000 ? -5000
+                                         : bz;
+      y += (bz * (e1 >> 16)) >> 14;
+    }
+    dcx = y - dx1 + ((dcx * 32600) >> 15); /* (the bow leans one way: no standing offset in the sound) */
+    dx1 = y, y = dcx;
+    pk |= y < 0 ? -y : y;
+    t++;
+    bus[i] += (y * g) >> 15;
+  }
+  v->env = env, v->e1 = e1, v->w = (uint16_t)w, v->kit = (uint8_t)bi, v->ph3 = ph3, v->t = t;
+  v->s[0] = z, v->s[2] = low, v->s[3] = band, v->s[4] = dx1, v->s[5] = dcx;
+  v->quiet = (!tgt && (pk < 40 || env < (1 << 14))) ? v->quiet + n : 0; /* let go and still, or only a murmur left */
+  if (v->quiet > (pk < 40 ? 1500u : 12000u)) {
+    v->state = 0;
+  }
+}
+
+static void r_shawm(voice_t *v, int32_t *bus, uint32_t n) {
+  const track_t *T = &song.trk[v->track];
+  int16_t *d0 = ks[v - vc], *d1 = d0 + NECK;
+  int32_t env = v->env, tgt = v->state == 1 ? FULL : 0, g = v->gain, prev = v->s[0], x1 = v->s[1], y1 = v->s[2], pk = 0;
+  int32_t press = 9500 + T->tone * 28;
+  uint32_t P = (uint32_t)v->per, total = P - REED_COMP, l1 = ((total >> 16) * 51u) >> 8, l0, w = v->w, i1 = v->kit;
+  l1 = l1 < 2u ? 2u : l1 > 250u ? 250u
+                                : l1;
+  l0 = total - (l1 << 16);
+  l0 = l0 < (2u << 16) ? (2u << 16) : l0 > ((NECK - 2u) << 16) ? ((NECK - 2u) << 16)
+                                                                 : l0;
+  i1 = i1 >= l1 ? 0 : i1;
+  for (uint32_t i = 0; i < n; i++) {
+    int32_t o0, fl, temp, last, pd, rt, bp, y;
+    env = slew(env, tgt, tgt ? 17 : 20 + (T->length >> 5));
+    bp = ((env >> 15) * press) >> 15;
+    bp += (noise() * (bp >> 4)) >> 15; /* breath is never smooth */
+    o0 = wg_read(d0, w, NECK, l0);
+    fl = (o0 + prev) >> 1; /* the bell end lets the highs out */
+    prev = o0;
+    temp = -((fl * 31100 + 16384) >> 15);
+    last = temp - d1[i1];
+    pd = bp - last;
+    pd = pd > 40000 ? 40000 : pd < -40000 ? -40000
+                                          : pd;
+    rt = 22938 + ((pd * 19661) >> 15); /* the reed: how far it stands open */
+    rt = rt > 32767 ? 32767 : rt < -32767 ? -32767
+                                          : rt;
+    d1[i1] = (int16_t)sat16(temp);
+    i1 = i1 + 1u >= l1 ? 0 : i1 + 1u;
+    d0[w] = (int16_t)sat16(bp - ((pd * rt + 16384) >> 15) - temp);
+    w = w + 1u >= NECK ? 0 : w + 1u;
+    y = last - x1 + ((y1 * 32600) >> 15); /* (no standing pressure in the sound) */
+    x1 = last, y1 = y;
+    pk |= y < 0 ? -y : y;
+    bus[i] += ((y + (y >> 2)) * g) >> 16;
+  }
+  v->env = env, v->w = (uint16_t)w, v->kit = (uint8_t)i1, v->s[0] = prev, v->s[1] = x1, v->s[2] = y1;
+  v->quiet = (!tgt && (pk < 40 || env < (1 << 14))) ? v->quiet + n : 0;
+  if (v->quiet > (pk < 40 ? 1500u : 12000u)) {
+    v->state = 0;
+  }
+}
+
+/* ---- shaken things (PhISEM): energy put in by the shake leaks away; while it lasts, a few of the many small
+ * objects collide each moment, and every collision rings three resonances */
+typedef struct {
+  uint8_t kit, objs, sys; /* which kit sound; how many objects; the shake's decay (slew code) */
+  uint16_t f[3], r[3];    /* the resonances, Hz, and how long they ring (Q15, below 32768) */
+  uint8_t shift;          /* output level */
+} shk_t;
+static const shk_t SHK[3] = {
+  {4, 32, 22, {2300, 5600, 8100}, {31457, 32440, 32440}, 0},  /* TAMBOUR */
+  {5, 32, 25, {2500, 5300, 8300}, {32440, 32440, 32440}, 1},  /* JINGLES: sleigh bells */
+  {19, 9, 24, {3300, 5900, 9000}, {32620, 32620, 32620}, 0},  /* COINS */
+};
+static inline const shk_t *shk(int kit) { return kit == 4 ? &SHK[0] : kit == 5 ? &SHK[1] : kit == 19 ? &SHK[2]
+                                                                                                  : 0; }
+
+static void r_shake(voice_t *v, const shk_t *S, int32_t *bus, uint32_t n) {
+  int32_t a1[3], a2[3], g = v->gain >> 1, shake = v->e1, lvl = v->e2;
+  for (int j = 0; j < 3; j++) { /* y = x + 2 r cos(w) y1 - r^2 y2, the coefficients in Q13 */
+    int32_t c = fsin(hz_inc(S->f[j]) + 0x40000000u);
+    a1[j] = ((S->r[j] * c) >> 15) >> 1;
+    a2[j] = ((S->r[j] * S->r[j]) >> 15) >> 2;
+  }
+  for (uint32_t i = 0; i < n; i++) {
+    int32_t x, out = 0;
+    shake = slew(shake, 0, S->sys);
+    if ((uint32_t)(noise() & 1023) < S->objs) {
+      lvl += shake >> 4;
+      lvl = lvl > FULL ? FULL : lvl;
+    }
+    lvl -= lvl >> 4;
+    x = (noise() * (lvl >> 16)) >> 15;
+    for (int j = 0; j < 3; j++) {
+      int32_t y = x + ((a1[j] * v->s[2 * j]) >> 13) - ((a2[j] * v->s[2 * j + 1]) >> 13);
+      y = y > 120000 ? 120000 : y < -120000 ? -120000
+                                            : y;
+      v->s[2 * j + 1] = v->s[2 * j];
+      v->s[2 * j] = y;
+      out += y;
+    }
+    out >>= S->shift;
+    out = out > 60000 ? 60000 : out < -60000 ? -60000
+                                             : out;
+    bus[i] += (out * g) >> 14;
+  }
+  v->e1 = shake, v->e2 = lvl;
+  if (shake < (1 << 15) && lvl < (1 << 15)) {
+    v->state = 0;
+  }
+}
+
 static void r_psalt(voice_t *v, int32_t *bus, uint32_t n) {
   const track_t *T = &song.trk[v->track];
   const smp_t *S = &PSALT[v->kit];
@@ -576,6 +761,10 @@ static void r_kit(voice_t *v, int32_t *bus, uint32_t n) {
   int psh = K->ps >> 1, nsh = K->ns >> 1;
   if (ksmp(v->kit)) {
     r_kit_smp(v, ksmp(v->kit), bus, n);
+    return;
+  }
+  if (shk(v->kit)) {
+    r_shake(v, shk(v->kit), bus, n);
     return;
   }
   for (uint32_t i = 0; i < n; i++) {
@@ -810,8 +999,14 @@ void eng_render(int32_t *out, uint32_t frames) {
           r_ks(v, bus, n, v->inst == I_HARP);
           break;
         case I_GURDY:
+        case I_VIELLE:
+          r_bowed(v, bus, n, v->inst == I_GURDY);
+          break;
+        case I_SHAWM:
+          r_shawm(v, bus, n);
+          break;
         case I_PIPES:
-          r_reed(v, bus, n, v->inst == I_PIPES);
+          r_reed(v, bus, n, 1);
           break;
         case I_FLUTE:
           r_flute(v, bus, n);
@@ -848,6 +1043,10 @@ void eng_render(int32_t *out, uint32_t frames) {
 }
 
 void eng_init(void) {
+  for (int i = 0; i < 256; i++) { /* x = i / 64 + 0.75 in Q10; the table is x^-4 in Q15 */
+    int32_t x = i * 16 + 768, x2 = (x * x) >> 10, x4 = (x2 * x2) >> 10, t = (32768 << 10) / x4;
+    BOWT[i] = (int16_t)(t > 32767 ? 32767 : t);
+  }
   for (int i = 0; i < NV; i++) {
     voice_clear(&vc[i]);
   }

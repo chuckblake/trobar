@@ -12,7 +12,9 @@
  *   ENV           mutes the track
  *   FX (held)     the first seven white keys become punch-in effects
  *   EDIT + REC    erases the track's pattern; EDIT + PLAY all four
- *   SEQ           all four patterns           GLO       TEMPUS, MODUS, MACHINA (time, key, machine)
+ *   SEQ           all four patterns           GLO       TEMPUS, MODUS, MACHINA, CHORDA (time, key, machine, chords)
+ *   chords        CHORDA sets what a key plays on the track: itself, an ORGANUM (fifth and octave), a TRIAD from
+ *                 the mode, or a FULL chord; close or open; strummed or together
  *   HOME          back; again: the CODEX (your saved song, three songs to start from, a blank one)
  *   SAVE          writes the song to flash
  *
@@ -327,14 +329,21 @@ enum { P_HOME,
        P_TEMPUS,
        P_MODUS,
        P_MACHINA,
+       P_CHORDA,
        P_CODEX };
 static uint8_t page, codex_i, dirty_all = 1, lamps = 1;
-static uint32_t toast_until, held_notes[KEY_COUNT];
+static uint32_t toast_until;
+static uint8_t held_notes[KEY_COUNT][4], held_n[KEY_COUNT]; /* what each held key plays: a note, or a chord's */
 static uint8_t key_track[KEY_COUNT], key_fx[KEY_COUNT];
+static struct {
+  uint32_t due;
+  uint8_t on, key, note;
+} strum[12]; /* a strummed chord's later notes, waiting their turn */
 
-static const char *const INST_NAME[I_COUNT] = {"LUTE", "HARP", "GURDY", "PIPES", "FLUTE", "ORGAN", "MONKS", "BELLS", "PSALTERY", "KIT"};
-static const char *const INST_SHORT[I_COUNT] = {"LUTE", "HARP", "GURDY", "PIPES", "FLUTE", "ORGAN", "MONKS", "BELLS", "PSALT", "KIT"};
-static const char *const INST_LATIN[I_COUNT] = {"testudo", "cithara", "symphonia", "utricularius", "fistula", "organum", "cantus", "campanae", "psalterium", "tumultus"};
+static const char *const INST_NAME[I_COUNT] = {"LUTE", "HARP", "GURDY", "PIPES", "FLUTE", "ORGAN", "MONKS", "BELLS", "PSALTERY", "VIELLE", "SHAWM", "KIT"};
+static const char *const INST_SHORT[I_COUNT] = {"LUTE", "HARP", "GURDY", "PIPES", "FLUTE", "ORGAN", "MONKS", "BELLS", "PSALT", "VIELL", "SHAWM", "KIT"};
+static const char *const INST_LATIN[I_COUNT] = {"testudo", "cithara", "symphonia", "utricularius", "fistula", "organum", "cantus", "campanae", "psalterium", "viella", "calamus", "tumultus"};
+static const char *const CHORD_NAME[4] = {"SINGLE", "ORGANUM", "TRIAD", "FULL"};
 static const char *const ROMAN[TRACKS] = {"I", "II", "III", "IV"};
 static const char *const MODE_NAME[7] = {"FREE", "IONIAN", "DORIAN", "PHRYGI", "LYDIAN", "MIXOLY", "AEOLIA"};
 static const char *const NOTE_NAME[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
@@ -364,6 +373,10 @@ static const char *const SPRITE[I_COUNT][16] = {
    "..kggggggggggk..", "..kggggggggggk..", ".kggggggggggggk.", ".kkkkkkkkkkkkkk.", "......kggk......", "......kggk......", ".......kk.......", "................"},
   {"................", "................", "...kkkkkkkkkk...", "..knnnnnnnnnnk..", "..kwwwwwwwwwwk..", ".knnnnnnnnnnnnk.", ".kwwwwwwwwwwwwk.", ".knnnnknnnnnnnk.",
    "knnnnkrknnnnnnnk", "kwwwwwkwwwwwwwwk", "knnnnnnnnnnnnnnk", "kwwwwwwwwwwwwwwk", "kkkkkkkkkkkkkkkk", "................", "................", "................"},
+  {"..kk............", "..knk.........k.", "...knk.......k..", "....knk.....k...", ".....knkk..k....", "....kknnnkk.....", "...knnnnkknk....", "..knnknkknnnk...",
+   "..knnnkknknnk...", "...knkknnnnk....", "...kkknnnnnnk...", "..k..knnnnnnk...", ".k....knnnnk....", "k......kkkk.....", "................", "................"},
+  {"............kk..", "...........kyk..", "..........kyk...", ".........kyk....", "........kyk.....", ".......kkk......", "......kyk.......", ".....kyk........",
+   "....kyk.........", "...kkyk.........", "..kyyyk.........", ".kyyyyk.........", "kyyyyyk.........", "kkkkkkk.........", "................", "................"},
   {".............kk.", "............kwk.", "...........kwk..", "..........kwk...", ".........kwk....", "..k.....kwk.....", "...kk..kwk......", "....kkkwk.......",
    ".....kgkk.......", "....kgk.kk......", "...kgk....k.....", "..kkkkkkkkkk....", "..krwrwrwrwk....", "..kwrwrwrwrk....", "..krwrwrwrwk....", "..kkkkkkkkkk...."},
 };
@@ -462,6 +475,17 @@ static uint8_t *param(int k, int *min, int *max) {
     }
     return k == 2 ? &song.drone : &song.valley;
   }
+  if (page == P_CHORDA) {
+    if (k == 0) {
+      return *max = 3, &T->chord;
+    }
+    if (k == 1) {
+      return *max = 1, &T->voicing;
+    }
+    if (k == 2) {
+      return *max = 12, &T->strum;
+    }
+  }
   if (page == P_MACHINA) {
     if (k == 0) {
       return *max = 1, &song.sync;
@@ -477,7 +501,7 @@ static uint8_t *param(int k, int *min, int *max) {
 }
 
 static const char *param_name(int k) {
-  static const char *const N[5][4] = {{"TONE", "LENGTH", "VOLUME", "NAVE"}, {"TONE", "LENGTH", "VOLUME", "NAVE"}, {"TEMPO", "SWING", "STEPS", "PULSE"}, {"ROOT", "MODE", "DRONE", "VALLEY"}, {"SYNC", "CLICK", "LAMPS", ""}};
+  static const char *const N[6][4] = {{"TONE", "LENGTH", "VOLUME", "NAVE"}, {"TONE", "LENGTH", "VOLUME", "NAVE"}, {"TEMPO", "SWING", "STEPS", "PULSE"}, {"ROOT", "MODE", "DRONE", "VALLEY"}, {"SYNC", "CLICK", "LAMPS", ""}, {"CHORD", "VOICE", "STRUM", ""}};
   return page < P_CODEX ? N[page][k] : "";
 }
 
@@ -487,6 +511,8 @@ static void param_text(int k, int v, char *b) {
     put(b, NOTE_NAME[v % 12]);
   } else if (page == P_MODUS && k == 1) {
     put(b, MODE_NAME[v % 7]);
+  } else if (page == P_CHORDA && k < 2) {
+    put(b, k == 0 ? CHORD_NAME[v & 3] : v ? "OPEN" : "CLOSE");
   } else if (page == P_MACHINA) {
     put(b, k == 0 ? SYNC[v & 1] : k == 1 ? CLICK[v % 3]
                                          : LAMP[v % 3]);
@@ -574,6 +600,8 @@ static void draw_home(void) {
   text(104, 110, inst == I_KIT ? "20 SOUNDS" : b, INK, FONT_SMALL);
   if (song.arp) {
     text(232 - text_width(ARP_NAME[song.arp], FONT_SMALL), 110, ARP_NAME[song.arp], GREEN, FONT_SMALL);
+  } else if (T->chord && inst != I_KIT) {
+    text(232 - text_width(CHORD_NAME[T->chord & 3], FONT_SMALL), 110, CHORD_NAME[T->chord & 3], GREEN, FONT_SMALL);
   }
 }
 
@@ -589,7 +617,7 @@ static void draw_cell(int t, int s, int x, int y, int w, int h) { /* one step of
                                                   : s % beat == 0 ? PARCH2
                                                                   : CREAM);
   if (s < song.length && n) {
-    int fill = h * (n + 1) / 4;
+    int fill = h * (n + 1) / 5;
     rect(x, y + h - fill, w, fill, now ? RED : (c[0].len & 0x40) ? BLUE
                                                                  : INK);
   }
@@ -637,8 +665,8 @@ static void draw_info(void) { /* under the SEQ, GLO and CODEX pages: where we ar
 }
 
 static void draw_glo(void) {
-  static const char *const TITLE[3] = {"TEMPUS", "MODUS", "MACHINA"};
-  static const char *const SUB[3] = {"of time and measure", "of key, drone and echo", "of the engine itself"};
+  static const char *const TITLE[4] = {"TEMPUS", "MODUS", "MACHINA", "CHORDA"};
+  static const char *const SUB[4] = {"of time and measure", "of key, drone and echo", "of the engine itself", "of chords and the strum"};
   rect(6, 34, 228, 98, PARCH);
   rect(8, 40, 36, 36, BLUE);
   frame(8, 40, 36, 36, INK);
@@ -705,7 +733,7 @@ static void draw_all(void) {
 
 /* ---- songs in and out */
 static void stage_blank(void) {
-  static const track_t T0[TRACKS] = {{I_LUTE, 72, 80, 100, 0, {0}}, {I_GURDY, 60, 64, 80, 0, {0}}, {I_FLUTE, 50, 64, 90, 1, {0}}, {I_KIT, 64, 64, 100, 0, {0}}};
+  static const track_t T0[TRACKS] = {{I_LUTE, 72, 80, 100, 0, 0, 0, 0}, {I_GURDY, 60, 64, 80, 0, 0, 0, 0}, {I_FLUTE, 50, 64, 90, 1, 0, 0, 0}, {I_KIT, 64, 64, 100, 0, 0, 0, 0}};
   uint8_t *p = (uint8_t *)&stage;
   for (uint32_t i = 0; i < sizeof stage; i++) {
     p[i] = 0;
@@ -750,7 +778,8 @@ static int stage_saved(void) { /* 1: the flash held a song */
   stage.beat = stage.beat == 3 ? 3 : 4;
   stage.track &= 3, stage.root %= 12, stage.mode %= 7, stage.swing &= 3, stage.arp %= 5, stage.sync &= 1, stage.click %= 3;
   for (int t = 0; t < TRACKS; t++) {
-    stage.trk[t].inst %= I_COUNT;
+    stage.trk[t].inst %= I_COUNT, stage.trk[t].chord &= 3, stage.trk[t].voicing &= 1;
+    stage.trk[t].strum = stage.trk[t].strum > 12 ? 12 : stage.trk[t].strum;
     stage.trk[t].octave = stage.trk[t].octave < -2 ? -2 : stage.trk[t].octave > 2 ? 2
                                                                                  : stage.trk[t].octave;
     for (int s = 0; s < STEPS_MAX; s++) {
@@ -772,6 +801,92 @@ static int key_note(int k) {
     n--; /* a key outside the mode plays its lower neighbour */
   }
   return n + 12 * T->octave;
+}
+
+static int scale_up(int n, int steps) { /* the note that many degrees of the mode above n */
+  uint16_t mask = MODE_MASK[song.mode % 7];
+  while (steps > 0 && n < 120) {
+    n++;
+    steps -= mask >> ((n - song.root + 120) % 12) & 1;
+  }
+  return n;
+}
+
+static int chord_notes(int k, uint8_t *out) { /* what key k plays on the selected track, low to high; returns how many */
+  const track_t *T = &song.trk[song.track & 3];
+  int n = key_note(k), c[4], m = 1;
+  c[0] = n;
+  if (T->inst != I_KIT && T->chord == 1) { /* organum: no third at all, as the 12th century had it */
+    c[1] = n + 7, c[2] = n + 12, m = 3;
+  } else if (T->inst != I_KIT && T->chord) { /* thirds stacked in the mode (major, if there is none) */
+    c[1] = song.mode ? scale_up(n, 2) : n + 4;
+    c[2] = song.mode ? scale_up(n, 4) : n + 7;
+    m = 3;
+    if (T->chord == 3) {
+      c[3] = n + 12, m = 4;
+    }
+  }
+  if (m > 1 && T->voicing) { /* open: the middle note an octave up, and back in order */
+    int mid = c[1] + 12;
+    for (int i = 1; i < m - 1; i++) {
+      c[i] = c[i + 1];
+    }
+    c[m - 1] = mid;
+    if (m > 2 && c[m - 2] > c[m - 1]) {
+      int t = c[m - 2];
+      c[m - 2] = c[m - 1], c[m - 1] = t;
+    }
+  }
+  for (int i = 0; i < m; i++) {
+    out[i] = (uint8_t)(c[i] > 115 ? c[i] - 12 : c[i] < 1 ? 1
+                                                         : c[i]);
+  }
+  return m;
+}
+
+static void key_down(int k) {
+  int t = song.track & 3, st = song.trk[t].strum, m = chord_notes(k, held_notes[k]);
+  uint32_t now = millis();
+  held_n[k] = (uint8_t)m, key_track[k] = (uint8_t)t;
+  for (int i = 0; i < m; i++) {
+    int j = 0;
+    while (i && st && j < 12 && strum[j].on) {
+      j++;
+    }
+    if (i && st && j < 12) { /* a strum: this one a little later */
+      strum[j].on = 1, strum[j].key = (uint8_t)k, strum[j].note = held_notes[k][i], strum[j].due = now + (uint32_t)(i * st * 10);
+    } else {
+      push(EV_ON, t, held_notes[k][i], 100);
+      midi_send((uint8_t)(0x90 | t), held_notes[k][i], 100);
+    }
+  }
+}
+
+static void key_up(int k) {
+  for (int j = 0; j < 12; j++) {
+    if (strum[j].on && strum[j].key == k) {
+      strum[j].on = 0;
+    }
+  }
+  for (int i = 0; i < held_n[k]; i++) {
+    push(EV_OFF, key_track[k], held_notes[k][i], 0);
+    midi_send((uint8_t)(0x80 | key_track[k]), held_notes[k][i], 0);
+  }
+  held_n[k] = 0;
+}
+
+static void strum_run(void) { /* the notes whose turn has come */
+  uint32_t now = millis();
+  for (int j = 0; j < 12; j++) {
+    if (strum[j].on && (int32_t)(now - strum[j].due) >= 0) {
+      int k = strum[j].key;
+      strum[j].on = 0;
+      if (held_n[k]) {
+        push(EV_ON, key_track[k], strum[j].note, 92);
+        midi_send((uint8_t)(0x90 | key_track[k]), strum[j].note, 92);
+      }
+    }
+  }
 }
 
 static int accel(int e, int32_t detents) {
@@ -798,10 +913,8 @@ static int turn(uint8_t *p, int d, int min, int max) { /* 1: it changed */
 
 static void release_keys(void) {
   for (int k = 0; k < KEY_COUNT; k++) {
-    if (held_notes[k]) {
-      push(EV_OFF, key_track[k], (int)held_notes[k], 0);
-      midi_send((uint8_t)(0x80 | key_track[k]), (uint8_t)held_notes[k], 0);
-      held_notes[k] = 0;
+    if (held_n[k]) {
+      key_up(k);
     }
   }
 }
@@ -854,10 +967,8 @@ void loop(void) {
           toast(FX_NAME[fxi]);
         }
       } else {
-        int n = key_note(k), t = song.track & 3;
-        held_notes[k] = (uint32_t)n, key_track[k] = (uint8_t)t;
-        push(EV_ON, t, n, 100);
-        midi_send((uint8_t)(0x90 | t), (uint8_t)n, 100);
+        int t = song.track & 3;
+        key_down(k);
         if (song.trk[t].inst == I_KIT && page == P_HOME) {
           toast(KIT_NAME[k % KIT_SOUNDS]);
         }
@@ -868,13 +979,12 @@ void loop(void) {
         eng_fx &= (uint8_t)~key_fx[k];
         key_fx[k] = 0;
       }
-      if (held_notes[k]) {
-        push(EV_OFF, key_track[k], (int)held_notes[k], 0);
-        midi_send((uint8_t)(0x80 | key_track[k]), (uint8_t)held_notes[k], 0);
-        held_notes[k] = 0;
+      if (held_n[k]) {
+        key_up(k);
       }
     }
   }
+  strum_run();
   if (fx_was && !fx_held) { /* FX let go: every punch-in ends */
     eng_fx = 0;
     for (int k = 0; k < KEY_COUNT; k++) {
@@ -961,6 +1071,7 @@ void loop(void) {
   }
   if (button_pressed(BTN_GLO)) {
     page = page == P_TEMPUS ? P_MODUS : page == P_MODUS ? P_MACHINA
+                                    : page == P_MACHINA ? P_CHORDA
                                                         : P_TEMPUS;
     dirty_all = 1;
   }
@@ -1027,8 +1138,11 @@ void loop(void) {
           apply_time();
           redraw_head = 1;
         }
-        if (page == P_MODUS && k < 2) {
+        if ((page == P_MODUS && k < 2) || page == P_CHORDA) {
           release_keys();
+        }
+        if (page == P_CHORDA) {
+          redraw_main = 0;
         }
       }
     }
@@ -1041,7 +1155,7 @@ void loop(void) {
   led_button(BTN_LFO, song.drone_on);
   led_button(BTN_ENV, song.mute >> (song.track & 3) & 1);
   led_button(BTN_SEQ, page == P_SEQ);
-  led_button(BTN_GLO, page >= P_TEMPUS && page <= P_MACHINA);
+  led_button(BTN_GLO, page >= P_TEMPUS && page <= P_CHORDA);
   led_button(BTN_HOME, page == P_CODEX);
   led_button(BTN_FX, fx_held);
   led_button(BTN_SAVE, save_wait);
@@ -1052,7 +1166,7 @@ void loop(void) {
     for (int i = 0; i < 7 && fx_held; i++) {
       fxkey |= FXKEY[i] == k;
     }
-    led_key(k, fxkey || held_notes[k] != 0);
+    led_key(k, fxkey || held_n[k] != 0);
   }
 
   /* ---- the screen: only what changed */

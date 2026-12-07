@@ -53,12 +53,12 @@ for (const [turns, name, ms] of [[2, 'vespers', 16000], [3, 'market-day', 9000]]
 // 3. every instrument sounds, in tune (key 16 is A4 = 440 Hz), and stops
 {
   const e = await blank()
-  const names = ['LUTE', 'HARP', 'GURDY', 'PIPES', 'FLUTE', 'ORGAN', 'MONKS', 'BELLS', 'PSALTERY']
+  const names = ['LUTE', 'HARP', 'GURDY', 'PIPES', 'FLUTE', 'ORGAN', 'MONKS', 'BELLS', 'PSALTERY', 'VIELLE', 'SHAWM']
   for (let i = 0; i < names.length; i++) {
     if (i) e.turn('PRESETS', 1)
     e.run(3000); e.cut(); e.note(16, 700, 0); const s = e.cut().l
-    // (the psaltery's octave is its loudest partial: look near A4 only)
-    const f = pitch(s, names[i] === 'PSALTERY' ? 400 : 200, names[i] === 'PSALTERY' ? 480 : 1000), cents = 1200 * Math.log2(f / 440)
+    const strongOctave = ['PSALTERY', 'GURDY', 'VIELLE'].includes(names[i])   // (their octave is the loudest partial: look near A4 only)
+    const f = pitch(s, strongOctave ? 400 : 200, strongOctave ? 480 : 1000), cents = 1200 * Math.log2(f / 440)
     const tuned = names[i] === 'BELLS' || names[i] === 'ORGAN' || Math.abs(cents) < 8   // (a bell is not harmonic; the organ has a pipe an octave below)
     ok(rms(s) > 0.004 && tuned, `${names[i]} sounds${names[i] === 'BELLS' ? '' : ' at A4'}`, `rms ${rms(s).toFixed(3)}, ${cents.toFixed(1)} cents`)
   }
@@ -113,6 +113,26 @@ for (const [turns, name, ms] of [[2, 'vespers', 16000], [3, 'market-day', 9000]]
   ok(Math.abs(1200 * Math.log2(f / 174.61)) < 8, 'in a mode, a key outside it plays its lower neighbour', f.toFixed(1) + ' Hz')
   e.run(3000); e.cut(); e.midi(0x90, 69, 100); e.run(600); e.midi(0x80, 69, 0); const m = e.cut().l
   ok(Math.abs(1200 * Math.log2(pitch(m, 200, 1000) / 440)) < 8, 'a MIDI note plays')
+}
+
+// 6. chords: CHORDA makes a key play a chord from the mode, and STRUM spreads it
+{
+  const power = (a, hz) => { let re = 0, im = 0; for (let i = 0; i < a.length; i++) { const p = 2 * Math.PI * hz * i / 44100; re += a[i] * Math.cos(p); im += a[i] * Math.sin(p) } return Math.hypot(re, im) / a.length }
+  const e = await blank()
+  e.turn('ALGORITHM', 2)                                       // D DORIAN
+  for (let i = 0; i < 4; i++) e.press('GLO')                   // TEMPUS, MODUS, MACHINA, CHORDA
+  if (OUT) { e.turn('KNOB1', 2); e.screen(OUT + '/chorda.raw'); e.turn('KNOB1', -2) }
+  e.press('HOME'); e.run(1500); e.cut()
+  e.note(9, 600, 0); const one = e.cut().l                     // the D4 key alone
+  for (let i = 0; i < 4; i++) e.press('GLO')
+  e.turn('KNOB1', 2); e.press('HOME'); e.run(2500); e.cut()    // CHORD: TRIAD
+  e.note(9, 600, 0); const tri = e.cut().l                     // D4 -> D F A
+  const [d, f, fs, a] = [293.66, 349.23, 369.99, 440].map((hz) => power(tri, hz))
+  ok(power(one, 349.23) < power(one, 293.66) * 0.1 && f > d * 0.25 && a > d * 0.25 && fs < f * 0.3, 'CHORD TRIAD: the D key plays D, F and A in D Dorian (a minor triad, from the mode)', `D ${d.toFixed(4)} F ${f.toFixed(4)} F# ${fs.toFixed(4)} A ${a.toFixed(4)}`)
+  for (let i = 0; i < 4; i++) e.press('GLO')
+  e.turn('KNOB3', 8); e.press('HOME'); e.run(2500); e.cut()    // STRUM 8: 80 ms a note
+  e.key(9, 1); e.run(60); const early = power(e.cut().l, 440); e.run(300); const late = power(e.cut().l, 440); e.key(9, 0)
+  ok(late > early * 4, 'STRUM: the top of the chord comes later', `A at once ${early.toFixed(5)}, after ${late.toFixed(5)}`)
 }
 
 console.log(failed ? `\n${failed} FAILED` : '\nall passed')
