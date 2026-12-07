@@ -834,7 +834,7 @@ static void r_cantor(voice_t *v, int32_t *bus, uint32_t n) {
     SVF(v->s[0], v->s[1], x, f[0], 3500);
     SVF(v->s[2], v->s[3], x, f[1], 3800);
     SVF(v->s[4], v->s[5], x, f[2], 4500);
-    y = (v->s[1] + ((v->s[3] * 3) >> 2) + (v->s[5] >> 1)) * 3;
+    y = (v->s[1] + ((v->s[3] * 3) >> 2) + (v->s[5] >> 1)) * 2;
     t++;
     OUT(y);
   }
