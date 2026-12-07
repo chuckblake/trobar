@@ -41,8 +41,12 @@ M-VAVE).
 TROBAR: `src/` (the sound engine, the sequencer, the screen, the pictures, the three songs), `tools/songs.py`,
 `tests/`, `docs/`, `assets/` and `firmware.json`, Copyright (C) 2026 Chuck Blake, written with Claude (Anthropic),
 on [foma](https://github.com/konsumer/foma) (commit 885100f). No code or sound of another firmware or instrument is in
-`src/`; the reverb's delay lengths are those of Jezar's Freeverb (public domain). There are no samples: every sound
-is made in code.
+`src/`; the reverb's delay lengths are those of Jezar's Freeverb (public domain).
+
+The recordings in `samples/` (and, packed, in `src/samples.h`): the psaltery, the clap, the woodblock and the
+didgeridoo are from the [Versilian Community Sample Library](https://github.com/sgossner/VCSL) by Versilian Studios
+LLC, CC0 1.0 (public domain); which files, and what was done to them, is in `samples/README.md`. Every other sound is
+made in code.
 
 ## Third-party material
 

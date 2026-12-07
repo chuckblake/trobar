@@ -7,8 +7,11 @@
  *   FLUTE, ORGAN   sines: a recorder with breath, a portative's pipes with chiff
  *   MONKS          two saws through two vowel formants, OO to EE
  *   BELLS          two-operator FM with a falling index
- *   KIT            twenty drums and noises of the age, one table (KIT[]) */
+ *   PSALTERY       a recorded one: six plucked notes of a psaltery (samples.h), played faster or slower
+ *   KIT            twenty drums and noises of the age, one table (KIT[]); the clap, the hooves and the dragon
+ *                  are recordings too (hands, a woodblock, a didgeridoo an octave down) */
 #include "trobar.h"
+#include "samples.h"
 
 #define NV 10
 #define KSN 1024u
@@ -122,14 +125,14 @@ static const kit_t KIT[KIT_SOUNDS] = {
   {210, 170, 16, 0, 120, 23, 0, 0, 0, 150, 24, 1, 3300, 2600, 22, 220, 0, 0, 0, 0},      /* RATTLE (a snared tabor) */
   {0, 0, 16, 0, 0, 16, 0, 0, 0, 235, 23, 2, 7000, 7000, 20, 255, 0, 0, 0, 0},            /* TAMBOUR */
   {0, 0, 16, 0, 0, 16, 0, 0, 0, 200, 26, 2, 8000, 8000, 20, 255, 0, 0, 28, 0},           /* JINGLES */
-  {0, 0, 16, 0, 0, 16, 0, 0, 0, 245, 22, 1, 1300, 1100, 22, 90, 2, 11, 0, 0},           /* CLAP */
+  {0, 0, 16, 0, 0, 16, 0, 0, 0, 245, 22, 1, 1300, 1100, 22, 90, 0, 0, 0, 0},           /* CLAP */
   {520, 470, 16, 0, 190, 19, 0, 0, 0, 60, 16, 1, 2000, 2000, 20, 200, 0, 0, 0, 0},      /* CLOG (a wooden heel) */
   {1320, 1320, 16, 2, 130, 29, 14, 90, 26, 0, 16, 0, 0, 0, 20, 255, 0, 0, 0, 0},         /* HANDBELL */
   {196, 196, 16, 2, 150, 33, 11, 150, 31, 0, 16, 0, 0, 0, 20, 255, 0, 0, 0, 0},          /* CHURCH bell */
   {2100, 2100, 16, 2, 120, 26, 9, 210, 22, 110, 16, 2, 5000, 5000, 20, 255, 0, 0, 0, 0}, /* ANVIL */
   {2900, 2700, 26, 2, 110, 28, 7, 255, 27, 170, 20, 2, 6000, 6000, 20, 255, 1, 40, 0, 0}, /* SWORD */
   {0, 0, 16, 0, 0, 16, 0, 0, 0, 235, 24, 1, 500, 3300, 23, 45, 0, 0, 0, 0},              /* ARROW */
-  {700, 600, 16, 0, 180, 18, 0, 0, 0, 70, 17, 1, 1800, 1800, 20, 200, 2, 95, 0, 0},     /* HOOVES */
+  {700, 600, 16, 0, 180, 18, 0, 0, 0, 70, 17, 1, 1800, 1800, 20, 200, 2, 105, 0, 0},     /* HOOVES */
   {115, 44, 31, 1, 150, 31, 0, 0, 0, 200, 31, 0, 900, 200, 30, 120, 0, 0, 23, 24},       /* DRAGON */
   {52, 36, 30, 0, 130, 32, 0, 0, 0, 170, 33, 0, 320, 80, 31, 255, 0, 0, 7, 0},           /* THUNDER */
   {0, 0, 16, 0, 0, 16, 0, 0, 0, 215, 33, 1, 500, 1500, 31, 50, 0, 0, 0, 28},             /* WIND */
@@ -145,6 +148,32 @@ static void kit_trig(voice_t *v, const kit_t *K) {
   v->nf = (int32_t)K->n0 << 8;
   v->nf_t = (int32_t)K->n1 << 8;
   v->ph = 0;
+}
+
+/* ---- the recordings: one byte a frame (SMP_LAW[] opens it up), 22050 Hz; a step of 32768 (Q16) is their own pitch */
+typedef struct {
+  const uint8_t *d;
+  uint16_t n;
+} smp_t;
+#define SMP(x) {x, (uint16_t)sizeof x}
+static const smp_t PSALT[6] = {SMP(SMP_PSALTERY_70), SMP(SMP_PSALTERY_74), SMP(SMP_PSALTERY_78), SMP(SMP_PSALTERY_82), SMP(SMP_PSALTERY_86), SMP(SMP_PSALTERY_90)};
+static const uint16_t SEMI[25] = {8192, 8679, 9195, 9742, 10321, 10935, 11585, 12274, 13004, 13777, 14596, 15464, 16384, 17358, 18390, 19484, 20643, 21870, 23170, 24548, 26008, 27554, 29193, 30929, 32768}; /* 2^(d/12), Q14, d = -12..12 */
+typedef struct {
+  smp_t a, b;         /* the first hit, and every other one after it */
+  uint16_t inc, incb; /* their steps */
+} ksmp_t;
+static const ksmp_t KSMP[3] = {
+  {SMP(SMP_CLAP), SMP(SMP_CLAP), 32768, 32768},
+  {SMP(SMP_HOOF_A), SMP(SMP_HOOF_B), 30000, 27000},
+  {SMP(SMP_DRAGON), SMP(SMP_DRAGON), 16384, 16384}, /* a didgeridoo's bark, an octave down */
+};
+static inline const ksmp_t *ksmp(int kit) { return kit == 6 ? &KSMP[0] : kit == 13 ? &KSMP[1] : kit == 14 ? &KSMP[2]
+                                                                                                         : 0; }
+
+static inline int32_t smp_at(const smp_t *S, uint32_t ph) { /* the frame at ph (Q16), between two bytes */
+  uint32_t i = ph >> 16;
+  int32_t s0 = SMP_LAW[S->d[i]], s1 = SMP_LAW[S->d[i + 1u]];
+  return s0 + (((s1 - s0) * (int32_t)((ph & 0xFFFFu) >> 2)) >> 14);
 }
 
 /* ---- voices */
@@ -263,6 +292,22 @@ void eng_note_on(int tr, int note, int vel) {
   if (inst == I_LUTE || inst == I_HARP) {
     ks_start(v, inst == I_HARP, T->tone, vel);
   } else if (inst == I_BELLS) {
+    v->env = FULL;
+  } else if (inst == I_PSALT) { /* the nearest of the six recorded notes (A#4 and every major third above), bent to this one */
+    int z = note < 68 ? 0 : (note - 68) / 4, d;
+    uint32_t step = 32768u;
+    z = z > 5 ? 5 : z;
+    d = note - (70 + 4 * z);
+    while (d < -12) {
+      d += 12, step >>= 1;
+    }
+    while (d > 12) {
+      d -= 12, step <<= 1;
+    }
+    v->kit = (uint8_t)z;
+    v->inc = (step * SEMI[d + 12]) >> 14;
+    v->ph = 0;
+    v->s[0] = 0;
     v->env = FULL;
   } else if (inst == I_PIPES && !same) {
     v->s[1] = 0x2400 * 0x2400; /* the second saw starts where its phase does */
@@ -474,10 +519,65 @@ static void r_bells(voice_t *v, int32_t *bus, uint32_t n) {
   }
 }
 
+static void r_psalt(voice_t *v, int32_t *bus, uint32_t n) {
+  const track_t *T = &song.trk[v->track];
+  const smp_t *S = &PSALT[v->kit];
+  int32_t env = v->env, g = v->gain, lp = v->s[0], a = 3000 + T->tone * 230;
+  int rd = (v->state == 1 ? 28 : 22) + (T->length >> 3);
+  uint32_t ph = v->ph, inc = v->inc, end = ((uint32_t)S->n - 1u) << 16;
+  for (uint32_t i = 0; i < n; i++) {
+    if (ph >= end) {
+      env = 0;
+      break;
+    }
+    env = slew(env, 0, rd);
+    lp += (((smp_at(S, ph) - lp) >> 1) * a) >> 14;
+    ph += inc;
+    OUT(lp >> 1);
+  }
+  v->env = env, v->ph = ph, v->s[0] = lp;
+  if (env < (1 << 16)) {
+    v->state = 0;
+  }
+}
+
+static void r_kit_smp(voice_t *v, const ksmp_t *X, int32_t *bus, uint32_t n) {
+  const kit_t *K = &KIT[v->kit];
+  int32_t g = v->gain >> 1;
+  for (uint32_t i = 0; i < n; i++) {
+    const smp_t *S = v->s[2] ? &X->b : &X->a;
+    int32_t y = 0;
+    if (v->gapc && --v->gapc == 0) { /* the next hoof */
+      v->ph = 0;
+      v->s[2] ^= 1;
+      S = v->s[2] ? &X->b : &X->a;
+      if (--v->flam) {
+        v->gapc = K->gap * 44u;
+      }
+    }
+    if (v->ph < ((uint32_t)S->n - 1u) << 16) {
+      y = (smp_at(S, v->ph) * 3) >> 2;
+      v->ph += v->s[2] ? X->incb : X->inc;
+    } else if (!v->flam && !v->gapc) {
+      v->state = 0;
+      return;
+    }
+    if (K->am) {
+      v->ph3 += K->am * 97391u;
+      y = (y * (20000 + ((fsin(v->ph3) * 3) >> 3))) >> 15;
+    }
+    bus[i] += (y * g) >> 14;
+  }
+}
+
 static void r_kit(voice_t *v, int32_t *bus, uint32_t n) {
   const kit_t *K = &KIT[v->kit];
   int32_t g = v->gain, env = v->env, e1 = v->e1, e2 = v->e2, e3 = v->e3, low = v->s[0], band = v->s[1];
   int psh = K->ps >> 1, nsh = K->ns >> 1;
+  if (ksmp(v->kit)) {
+    r_kit_smp(v, ksmp(v->kit), bus, n);
+    return;
+  }
   for (uint32_t i = 0; i < n; i++) {
     int32_t y = 0;
     if (v->gapc && --v->gapc == 0) {
@@ -724,6 +824,9 @@ void eng_render(int32_t *out, uint32_t frames) {
           break;
         case I_BELLS:
           r_bells(v, bus, n);
+          break;
+        case I_PSALT:
+          r_psalt(v, bus, n);
           break;
         default:
           r_kit(v, bus, n);

@@ -17,6 +17,7 @@ enum { I_LUTE,
        I_ORGAN,
        I_MONKS,
        I_BELLS,
+       I_PSALT,
        I_KIT,
        I_COUNT };
 
@@ -62,7 +63,7 @@ typedef struct {
 } song_t;
 
 #define SONG_MAGIC 0x7Bu
-#define SONG_VERSION 1u
+#define SONG_VERSION 2u
 
 extern song_t song;
 

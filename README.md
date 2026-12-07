@@ -1,9 +1,10 @@
 # TROBAR
 
 **A medieval beat machine for the M-VAVE FM-1.** Lute, harp, hurdy-gurdy, bagpipe, recorder, portative organ, a
-choir of monks, bells, and a kit of twenty drums and noises of the age (tabor, anvil, sword, arrow, hooves, a
-dragon), on four tracks with a sequencer you play into, a drone, punch-in effects and a screen like a manuscript.
-Every sound is made in code: there are no samples in it.
+choir of monks, bells, a psaltery, and a kit of twenty drums and noises of the age (tabor, anvil, sword, arrow,
+hooves, a dragon), on four tracks with a sequencer you play into, a drone, punch-in effects and a screen like a
+manuscript. Most of it is made in code; the psaltery, the clap, the hooves and the dragon are recordings from the
+CC0 [Versilian Community Sample Library](https://github.com/sgossner/VCSL) ([samples/](samples/README.md)).
 
 *Trobar* is the troubadours' word for what they did: to find, to compose.
 
@@ -52,10 +53,12 @@ Switch on, press **PLAY**: the first of three songs. Play along on the keys.
 | **ORGAN** | a portative: five pipes a key, with chiff | the upper pipes | the release |
 | **MONKS** | a choir | the vowel, OO to EE | the release |
 | **BELLS** | struck metal, not quite in tune with itself | how hard it is struck | how long it rings |
+| **PSALTERY** | a real one, plucked: six recorded notes, bent to the others. It sits high: A#4 is its lowest string | dark to open | how long it rings, held and let go |
 | **KIT** | twenty sounds on the first twenty keys (the rest repeat) | | |
 
 The kit, from the lowest key: TABOR, FRAME drum, NAKER, RATTLE, TAMBOUR, JINGLES, CLAP, CLOG, HANDBELL, CHURCH bell,
-ANVIL, SWORD, ARROW, HOOVES, DRAGON, THUNDER, WIND, HUZZAH, HORN, COINS.
+ANVIL, SWORD, ARROW, HOOVES, DRAGON, THUNDER, WIND, HUZZAH, HORN, COINS. CLAP is a recording of hands, HOOVES of
+a woodblock, DRAGON of a didgeridoo's bark an octave down; the other seventeen are made in code.
 
 ### The punch-ins (FX held, white keys from the left)
 
@@ -100,7 +103,7 @@ tests/run_tests.sh     # the tests, on the emulator (needs node)
 ```
 
 `src/engine.c` is the sound, `src/main.c` the sequencer, the panel and the screen, `src/songs.h` the songs (made
-by `python3 tools/songs.py`). What they can call is in [platform/fm1.h](platform/fm1.h). The chip has no FPU:
+by `python3 tools/songs.py`), `src/samples.h` the recordings (made by `python3 tools/samples.py` from `samples/`). What they can call is in [platform/fm1.h](platform/fm1.h). The chip has no FPU:
 integers only, no 64-bit division; the build refuses what would break it.
 
 Every push to `main` builds the firmware, runs the tests and publishes the emulator and the installer to GitHub
@@ -121,7 +124,8 @@ this is found.
 
 The sound engine uses well-known methods: Karplus and Strong's plucked string, the differentiated-parabola saw
 (Välimäki), Chamberlin's state-variable filter, and a Schroeder reverb with the delay lengths of Jezar's Freeverb
-(public domain).
+(public domain). The recordings are from the Versilian Community Sample Library by Versilian Studios, who gave
+it to the public domain (CC0).
 
 By Chuck Blake, written with Claude (Anthropic).
 

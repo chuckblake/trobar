@@ -10,7 +10,7 @@ written for TROBAR in the manner of an estampie, a chant and a market dance."""
 
 from pathlib import Path
 
-INST = "LUTE HARP GURDY PIPES FLUTE ORGAN MONKS BELLS KIT".split()
+INST = "LUTE HARP GURDY PIPES FLUTE ORGAN MONKS BELLS PSALTERY KIT".split()
 KIT = "TAB FRM NAK RTL TMB JNG CLP CLG HBL CHB ANV SWD ARW HOV DRG THN WND HUZ HRN COI".split()
 NOTES = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
 MODES = "CHROMATIC IONIAN DORIAN PHRYGIAN LYDIAN MIXOLYDIAN AEOLIAN".split()
@@ -87,11 +87,11 @@ SONGS = [
        "G2:2 D3:2 G3:2 D3:2  C3:2 G3:2 D3:4 "
        "G2:2 D3:2 G3:2 D3:2  F2:2 C3:2 F3:2 C3:2 "
        "G2:2 D3:2 G3:2 D3:2  F2:2 C3:2 G2+D3+G3:4"),
-      ("HARP", 90, 100, 70, 0,
-       "G4:1 B4:1 D5:1 G5:1 -:4  F4:1 A4:1 C5:1 F5:1 -:4 "
-       "G4:1 B4:1 D5:1 G5:1 -:4  C4:1 E4:1 G4:1 C5:1 -:4 "
-       "G4:1 B4:1 D5:1 G5:1 -:4  F4:1 A4:1 C5:1 F5:1 -:4 "
-       "G4:1 B4:1 D5:1 G5:1 -:4  -:4 G4+B4+D5:4"),
+      ("PSALTERY", 110, 70, 84, 0,
+       "G5:1 B5:1 D6:1 G6:2 -:3  F5:1 A5:1 C6:1 F6:2 -:3 "
+       "G5:1 B5:1 D6:1 G6:2 -:3  C5:1 E5:1 G5:1 C6:2 -:3 "
+       "G5:1 B5:1 D6:1 G6:2 -:3  F5:1 A5:1 C6:1 F6:2 -:3 "
+       "G5:1 B5:1 D6:1 G6:2 -:3  -:4 G5+B5+D6:4"),
       ("KIT", 64, 64, 100, 0,
        "TAB!+JNG:2 TMB:2 CLP:2 TMB:2 TAB:2 TAB+TMB:2 CLP:2 TMB:2 " * 3
        + "TAB!+JNG:2 TMB:2 CLP:2 TMB:2 TAB:2 TAB+TMB:2 CLP+HUZ:2 CLG:2"),

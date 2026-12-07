@@ -16,6 +16,7 @@
  *   HOME          back; again: the CODEX (your saved song, three songs to start from, a blank one)
  *   SAVE          writes the song to flash
  *
+ * PSALTERY and three of the kit's sounds are recordings (CC0, from VCSL: samples/README.md); the rest is made in code.
  * The sound is engine.c. This file: the sequencer (in audio()), the panel and the screen (in loop()). */
 #include "trobar.h"
 
@@ -331,8 +332,9 @@ static uint8_t page, codex_i, dirty_all = 1, lamps = 1;
 static uint32_t toast_until, held_notes[KEY_COUNT];
 static uint8_t key_track[KEY_COUNT], key_fx[KEY_COUNT];
 
-static const char *const INST_NAME[I_COUNT] = {"LUTE", "HARP", "GURDY", "PIPES", "FLUTE", "ORGAN", "MONKS", "BELLS", "KIT"};
-static const char *const INST_LATIN[I_COUNT] = {"testudo", "cithara", "symphonia", "utricularius", "fistula", "organum", "cantus", "campanae", "tumultus"};
+static const char *const INST_NAME[I_COUNT] = {"LUTE", "HARP", "GURDY", "PIPES", "FLUTE", "ORGAN", "MONKS", "BELLS", "PSALTERY", "KIT"};
+static const char *const INST_SHORT[I_COUNT] = {"LUTE", "HARP", "GURDY", "PIPES", "FLUTE", "ORGAN", "MONKS", "BELLS", "PSALT", "KIT"};
+static const char *const INST_LATIN[I_COUNT] = {"testudo", "cithara", "symphonia", "utricularius", "fistula", "organum", "cantus", "campanae", "psalterium", "tumultus"};
 static const char *const ROMAN[TRACKS] = {"I", "II", "III", "IV"};
 static const char *const MODE_NAME[7] = {"FREE", "IONIAN", "DORIAN", "PHRYGI", "LYDIAN", "MIXOLY", "AEOLIA"};
 static const char *const NOTE_NAME[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
@@ -360,6 +362,8 @@ static const char *const SPRITE[I_COUNT][16] = {
    "....kyykkyyk....", ".....kkkkkk.....", "...kknnnnnnkk...", "..knnnnnnnnnnk..", ".knnnnnnnnnnnnk.", ".knnnnnnnnnnnnk.", ".knnnnnnnnnnnnk.", "................"},
   {".......kk.......", "......kggk......", ".....kggggk.....", "....kggggggk....", "....kggggggk....", "...kggggggggk...", "...kggggggggk...", "...kggggggggk...",
    "..kggggggggggk..", "..kggggggggggk..", ".kggggggggggggk.", ".kkkkkkkkkkkkkk.", "......kggk......", "......kggk......", ".......kk.......", "................"},
+  {"................", "................", "...kkkkkkkkkk...", "..knnnnnnnnnnk..", "..kwwwwwwwwwwk..", ".knnnnnnnnnnnnk.", ".kwwwwwwwwwwwwk.", ".knnnnknnnnnnnk.",
+   "knnnnkrknnnnnnnk", "kwwwwwkwwwwwwwwk", "knnnnnnnnnnnnnnk", "kwwwwwwwwwwwwwwk", "kkkkkkkkkkkkkkkk", "................", "................", "................"},
   {".............kk.", "............kwk.", "...........kwk..", "..........kwk...", ".........kwk....", "..k.....kwk.....", "...kk..kwk......", "....kkkwk.......",
    ".....kgkk.......", "....kgk.kk......", "...kgk....k.....", "..kkkkkkkkkk....", "..krwrwrwrwk....", "..kwrwrwrwrk....", "..krwrwrwrwk....", "..kkkkkkkkkk...."},
 };
@@ -556,18 +560,18 @@ static void draw_home(void) {
   frame(11, 39, 86, 86, RED);
   frame(8, 36, 92, 92, INK);
   sprite(inst, 14, 42, 5);
-  text(108, 38, INST_NAME[inst], INK, FONT_BIG);
-  text(108, 72, INST_LATIN[inst], RED, FONT_SMALL);
+  text(104, 38, INST_NAME[inst], INK, FONT_BIG);
+  text(104, 72, INST_LATIN[inst], RED, FONT_SMALL);
   e = put(b, NOTE_NAME[song.root % 12]);
   e = put(e, " ");
   put(e, MODE_NAME[song.mode % 7]);
-  text(108, 92, b, BLUE, FONT_SMALL);
+  text(104, 92, b, BLUE, FONT_SMALL);
   e = put(b, "OCT ");
   if (T->octave > 0) {
     e = put(e, "+");
   }
   put_int(e, T->octave);
-  text(108, 110, inst == I_KIT ? "20 SOUNDS" : b, INK, FONT_SMALL);
+  text(104, 110, inst == I_KIT ? "20 SOUNDS" : b, INK, FONT_SMALL);
   if (song.arp) {
     text(232 - text_width(ARP_NAME[song.arp], FONT_SMALL), 110, ARP_NAME[song.arp], GREEN, FONT_SMALL);
   }
@@ -606,7 +610,7 @@ static void draw_seq_row(int t) {
                                                                 : INK;
   rect(6, y, 228, 23, PARCH);
   text(8, y + 3, ROMAN[t], fg, FONT_SMALL);
-  text(34, y + 3, INST_NAME[inst], fg, FONT_SMALL);
+  text(34, y + 3, INST_SHORT[inst], fg, FONT_SMALL);
   for (int i = 0; i < 32; i++) {
     draw_cell(t, win + i, 78 + (i * 154) / 32, y + 2, 4, 19);
   }
