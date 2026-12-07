@@ -34,7 +34,7 @@ async function blank() {   // a fresh FM-1 with the blank song, mode FREE, no re
   if (OUT) e.screen(OUT + '/home.raw')
   e.press('PLAY'); e.run(12000)
   if (OUT) e.screen(OUT + '/playing.raw')
-  const s = OUT ? e.wav(OUT + '/estampie.wav') : e.cut()
+  const s = OUT ? e.wav(OUT + '/carole.wav') : e.cut()
   ok(rms(s.l) > 0.02, 'PLAY plays the first song', 'rms ' + rms(s.l).toFixed(3))
   ok(peak(s.l) < 0.499 && peak(s.r) < 0.499, 'it does not clip', 'peak ' + (2 * peak(s.l)).toFixed(2) + ' of full scale')
   e.press('PLAY'); e.run(6000); e.cut(); e.run(500)

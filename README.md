@@ -83,7 +83,7 @@ HANDBELL, CHURCH and ANVIL are modal too. HUZZAH is three of the cantor's voices
 
 | | |
 | --- | --- |
-| **TEMPUS** | TEMPO (a beat is four steps), SWING, STEPS (the pattern's length, 4 to 128), PULSE (3 or 4 steps: the click and the bar lines; 3 for jigs and estampies) |
+| **TEMPUS** | TEMPO (a beat is four steps), SWING, STEPS (the pattern's length, 4 to 128), PULSE (3 or 4 steps: the click and the bar lines; 3 for jigs and round dances) |
 | **MODUS** | ROOT, MODE, DRONE (its level), VALLEY (the echo, two steps long) |
 | **CHORDA** | for the selected track: CHORD (what a key plays: SINGLE, an ORGANUM of fifth and octave, a TRIAD from the mode, or a FULL chord with the octave on top), VOICE (CLOSE, or OPEN with the middle note an octave up), STRUM (the time between the notes, low to high) |
 | **MACHINA** | SYNC (its OWN clock, sent over USB MIDI, or a MIDI clock coming in), CLICK (off, while recording, always), LAMPS (the keys' backlight) |
@@ -104,7 +104,7 @@ start / stop coming in; otherwise it sends its own.
 
 ### The songs
 
-ESTAMPIE (a dance in D Dorian, in three), VESPERS (a chant in E Phrygian) and MARKET DAY (G Mixolydian) were written
+CAROLE (a round dance in D Dorian, in three), VESPERS (a chant in E Phrygian) and MARKET DAY (G Mixolydian) were written
 for TROBAR; they are text in [tools/songs.py](tools/songs.py), and easy to change or add to.
 
 ## Build it

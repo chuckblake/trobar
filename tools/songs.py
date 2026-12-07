@@ -6,7 +6,7 @@
 
 A part is a line of "NOTE:STEPS": D4:2 is a D4 two steps long, -:3 a rest, D3+A3+D4:4 a chord (four notes at most),
 a ! after a note accents it. On a KIT track the names are the kit's sounds (TAB, CLP, ...). The tunes are original,
-written for TROBAR in the manner of an estampie, a chant and a market dance."""
+written for TROBAR in the manner of a round dance, a chant and a market dance."""
 
 from pathlib import Path
 
@@ -45,7 +45,7 @@ def part(text, length):
 
 SONGS = [
   dict(
-    name="ESTAMPIE",
+    name="CAROLE",
     tempo=84, swing=0, length=48, beat=3, root="D", mode="DORIAN", drone=74, drone_on=1, nave=52, valley=0,
     tracks=[
       ("PIPES", 70, 40, 84, 0,
